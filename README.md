@@ -6,11 +6,15 @@
 
 ---
 
-## ✅ APK آماده (همین حالا قابل نصب)
+## ✅ همین حالا قابل استفاده
 
-**[⬇️ دانلود NeonArenaSurvivors-web.apk](https://github.com/AM4G/neon-arena-survivors-unity/releases/latest)** — ۳.۶ مگابایت، اندروید ۷+
+| چی | لینک |
+|---|---|
+| 🎮 **بازی در مرورگر** | https://am4g.github.io/neon-arena-survivors-unity/ |
+| 📱 **دانلود APK (۳.۶MB، اندروید ۷+)** | [NeonArenaSurvivors-web.apk](https://github.com/AM4G/neon-arena-survivors-unity/releases/download/web-apk-3/NeonArenaSurvivors-web.apk) |
+| 🧩 **پروژه Unity** | همین ریپو (پوشهٔ `Assets/`) |
 
-این APK با گلوله‌ی موفق روی GitHub Actions ساخته شده و تست شده است. روی گوشی نصب کن (فعال‌سازی «نصب از منابع ناشناس»).
+APK بالا با پایپ‌لاین GitHub Actions ساخته و تست شده (build سبز ✅). برای نصب، «نصب از منابع ناشناس» را فعال کن.
 
 ## ⚡ ساخت مجدد APK وب (بدون هیچ تنظیمی)
 
