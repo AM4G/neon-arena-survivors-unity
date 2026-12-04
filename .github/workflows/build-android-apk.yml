@@ -1,0 +1,85 @@
+name: Build Android APK (Unity)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Create a GitHub Release with the APK attached"
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  UNITY_VERSION: 6000.0.85f1
+
+jobs:
+  build-apk:
+    name: Unity 6 → Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      # Speeds up repeat builds massively (Unity's Library folder is cached)
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-
+            Library-
+
+      - name: Build APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 6000.0.85f1
+          targetPlatform: Android
+          buildMethod: CIBuild.PerformBuild
+          allowDirtyBuild: true
+
+      - name: Verify APK exists
+        run: |
+          ls -la build/ || true
+          test -f build/NeonArenaSurvivors.apk || (echo "::error::APK was not produced" && exit 1)
+          echo "APK size: $(du -h build/NeonArenaSurvivors.apk | cut -f1)"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeonArenaSurvivors-APK
+          path: build/NeonArenaSurvivors.apk
+          retention-days: 90
+
+      - name: Attach APK to Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.0-{0}', github.run_number) }}
+          name: "Neon Arena Survivors — Android APK"
+          body: |
+            ## 🎮 Neon Arena Survivors — APK
+            Download **NeonArenaSurvivors.apk** below and install it on your Android phone
+            (enable "Install from unknown sources" first).
+
+            - Survival arena, auto-attack weapons, 4 weapons, 15 upgrades
+            - 5 enemy types + boss every 90s, chest rewards
+            - 3 heroes, permanent coin shop, revive system
+          files: build/NeonArenaSurvivors.apk
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

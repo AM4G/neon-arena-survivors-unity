@@ -1,0 +1,16 @@
+{
+  "name": "neon-arena-survivors-web-apk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web build of Neon Arena Survivors wrapped in an Android APK via Capacitor (no Unity license needed)",
+  "scripts": {
+    "android:add": "cap add android",
+    "android:sync": "cap sync android",
+    "apk": "cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  }
+}

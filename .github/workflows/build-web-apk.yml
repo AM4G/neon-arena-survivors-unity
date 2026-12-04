@@ -1,0 +1,83 @@
+name: Build Android APK (Web fallback — no Unity license needed)
+
+# This pipeline wraps the identical game (fallback-web-apk/www/index.html) in an
+# Android APK with Capacitor. It needs NO Unity license secret, so it produces a
+# downloadable APK immediately while the Unity pipeline is being set up.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "fallback-web-apk/**"
+      - ".github/workflows/build-web-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-web-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: fallback-web-apk
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Add Android platform
+        run: npx cap add android
+
+      - name: Sync web assets
+        run: npx cap sync android
+
+      - name: Build debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Collect APK
+        run: |
+          mkdir -p ../dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk ../dist/NeonArenaSurvivors-web.apk
+          ls -la ../dist
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeonArenaSurvivors-Web-APK
+          path: dist/NeonArenaSurvivors-web.apk
+          retention-days: 90
+
+      - name: Attach APK to Release
+        if: github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: web-apk-${{ github.run_number }}
+          name: "Neon Arena Survivors — Web APK (build ${{ github.run_number }})"
+          body: |
+            Working APK built from the HTML5 version of Neon Arena Survivors (Capacitor wrapper).
+            Install on any Android 7+ device. This is the stopgap build — the Unity build
+            (workflow "Build Android APK (Unity)") produces the native version.
+          files: dist/NeonArenaSurvivors-web.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
