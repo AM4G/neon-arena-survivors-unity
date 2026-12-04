@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<meta name="description" content="Neon Arena Survivors — a stage-based survival roguelite for Android.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="manifest" href="manifest.json">
+<title>Neon Arena Survivors</title>
+<style>{{CSS}}</style>
+</head>
+<body>
+{{SPRITE}}
+
+<canvas id="game"></canvas>
+
+<!-- ================= HUD ================= -->
+<div id="hud">
+  <div class="hud-top">
+    <div class="hud-left">
+      <div class="hud-pill">
+        <svg class="ic" style="color:#28e0ff"><use href="#i-clock"/></svg>
+        <div>
+          <div id="hudTimer">0:00</div>
+          <div id="hudStage">STAGE 1</div>
+        </div>
+      </div>
+      <div class="bar hp"><i id="hpFill"></i><div class="sheen"></div></div>
+      <div class="bar xp"><i id="xpFill"></i></div>
+      <div class="hud-stats">
+        <span class="hud-stat"><svg class="ic"><use href="#i-skull"/></svg><span id="hudKills">0</span></span>
+        <span class="hud-stat"><svg class="ic"><use href="#i-coin"/></svg><span id="hudCoins">0</span></span>
+      </div>
+    </div>
+    <div class="hud-right">
+      <button class="btn icon-only ghost" id="pauseBtn" aria-label="Pause"><svg class="ic"><use href="#i-pause"/></svg></button>
+      <div class="hud-pill" style="padding:5px 10px"><span id="hudLevel" style="font-size:12px">LV 1</span></div>
+      <div class="hud-pill" style="padding:5px 10px"><span id="hudObjective" style="font-size:11px;color:#9fb6dd">—</span></div>
+    </div>
+  </div>
+  <div class="boss-wrap" id="bossWrap">
+    <div class="label">WARDEN</div>
+    <div class="bar boss"><i id="bossFill"></i><div class="sheen"></div></div>
+  </div>
+  <div id="toast"></div>
+  <div id="waveBanner"><div class="w1">INCOMING</div><div class="w2" id="waveText">WARDEN</div></div>
+</div>
+<div id="joystick"><div id="stick"></div></div>
+<button id="dashBtn" aria-label="Dash"><svg class="ic"><use href="#i-bolt"/></svg></button>
+
+<!-- ================= TITLE ================= -->
+<div class="screen on" id="s-title">
+  <div class="wrap">
+    <div class="row between">
+      <div class="row" style="gap:6px">
+        <button class="cur coin" data-goto="store"><svg class="ic"><use href="#i-coin"/></svg><b id="chipCoins">0</b><span class="plus">+</span></button>
+        <button class="cur gem" data-goto="store"><svg class="ic"><use href="#i-gem"/></svg><b id="chipGems">0</b><span class="plus">+</span></button>
+      </div>
+      <button class="btn icon-only ghost" data-goto="settings" aria-label="Settings"><svg class="ic"><use href="#i-settings"/></svg></button>
+    </div>
+
+    <div class="hero-art">
+      <div class="ring" style="width:210px;height:210px"></div>
+      <div class="ring" style="width:150px;height:150px"></div>
+      <div class="ring" style="width:280px;height:280px"></div>
+      <div class="core"></div>
+    </div>
+
+    <div class="center">
+      <div class="eyebrow" id="titleEyebrow">STAGE-BASED SURVIVAL ROGUELITE</div>
+      <h1 class="display" style="margin-top:6px">NEON ARENA<br>SURVIVORS</h1>
+    </div>
+
+    <div class="panel tight" style="margin-top:4px">
+      <div class="row between">
+        <div class="row" style="gap:10px">
+          <div id="titleHeroIcon" style="width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:rgba(40,224,255,.16);border:1px solid rgba(40,224,255,.4)">
+            <svg class="ic" style="font-size:19px;color:#8ae9ff"><use href="#i-user"/></svg>
+          </div>
+          <div>
+            <div style="font-size:13px;font-weight:800" id="titleHeroName">NOVA</div>
+            <div class="tiny dim" id="titleHeroLevel">LEVEL 1 · 0 / 120 XP</div>
+          </div>
+        </div>
+        <button class="btn sm ghost" data-goto="heroes">HEROES</button>
+      </div>
+    </div>
+
+    <button class="btn primary lg block" id="btnPlay" style="margin-top:2px">
+      <svg class="ic"><use href="#i-play"/></svg> PLAY
+    </button>
+
+    <div class="menu-grid">
+      <button class="menu-tile" data-goto="stages"><svg class="ic"><use href="#i-chart"/></svg>STAGES</button>
+      <button class="menu-tile" data-goto="store"><svg class="ic"><use href="#i-bag"/></svg>STORE<span class="dot" id="storeDot"></span></button>
+      <button class="menu-tile" data-goto="quests"><svg class="ic"><use href="#i-ticket"/></svg>MISSIONS<span class="dot" id="questDot"></span></button>
+      <button class="menu-tile" data-goto="daily"><svg class="ic"><use href="#i-gift"/></svg>DAILY<span class="dot" id="dailyDot"></span></button>
+      <button class="menu-tile" data-goto="board"><svg class="ic"><use href="#i-trophy"/></svg>RANKS</button>
+      <button class="menu-tile" data-goto="heroes"><svg class="ic"><use href="#i-user"/></svg>HEROES</button>
+      <button class="menu-tile" data-goto="settings"><svg class="ic"><use href="#i-settings"/></svg>OPTIONS</button>
+      <button class="menu-tile" data-goto="help"><svg class="ic"><use href="#i-eye"/></svg>HOW TO</button>
+    </div>
+
+    <div class="row center tiny dim" style="margin-top:auto;padding-top:10px">
+      <span id="verLine">v2.0.0</span>
+    </div>
+  </div>
+</div>
+
+<!-- ================= STAGES ================= -->
+<div class="screen" id="s-stages">
+  <div class="wrap">
+    <div class="row between">
+      <button class="btn icon-only ghost" data-back><svg class="ic"><use href="#i-back"/></svg></button>
+      <h2>SELECT STAGE</h2>
+      <span class="cur coin"><svg class="ic"><use href="#i-coin"/></svg><b class="coinChip">0</b></span>
+    </div>
+    <div class="seg" id="diffSeg"></div>
+    <div class="tiny dim" id="diffDesc">—</div>
+    <div class="col" id="stageList" style="gap:9px"></div>
+    <div class="notice" style="margin-top:auto">
+      <svg class="ic" style="font-size:14px;margin-top:1px"><use href="#i-eye"/></svg>
+      <span>Clear a stage to unlock the next one. Stars are earned from how much health you keep.</span>
+    </div>
+  </div>
+</div>
+
+<!-- ================= HEROES ================= -->
+<div class="screen" id="s-heroes">
+  <div class="wrap">
+    <div class="row between">
+      <button class="btn icon-only ghost" data-back><svg class="ic"><use href="#i-back"/></svg></button>
+      <h2>HEROES</h2>
+      <span class="cur gem"><svg class="ic"><use href="#i-gem"/></svg><b class="gemChip">0</b></span>
+    </div>
+    <div class="col" id="heroList" style="gap:10px"></div>
+    <div class="notice"><svg class="ic" style="font-size:14px"><use href="#i-sparkle"/></svg>
+      <span>Every hero levels up permanently as you play them. Higher hero level = more HP and damage.</span></div>
+  </div>
+</div>
+
+<!-- ================= STORE ================= -->
+<div class="screen" id="s-store">
+  <div class="wrap">
+    <div class="row between">
+      <button class="btn icon-only ghost" data-back><svg class="ic"><use href="#i-back"/></svg></button>
+      <h2>STORE</h2>
+      <div class="row" style="gap:6px">
+        <span class="cur coin"><svg class="ic"><use href="#i-coin"/></svg><b class="coinChip">0</b></span>
+        <span class="cur gem"><svg class="ic"><use href="#i-gem"/></svg><b class="gemChip">0</b></span>
+      </div>
+    </div>
+    <div class="tabs" id="storeTabs">
+      <button class="tab on" data-tab="gems"><svg class="ic"><use href="#i-gem"/></svg>GEMS</button>
+      <button class="tab" data-tab="skins"><svg class="ic"><use href="#i-sparkle"/></svg>SKINS</button>
+      <button class="tab" data-tab="upgrade"><svg class="ic"><use href="#i-sword"/></svg>POWER</button>
+    </div>
+    <div class="col" id="storeList" style="gap:9px"></div>
+    <div class="notice warn" id="storeNotice">
+      <svg class="ic" style="font-size:14px;margin-top:1px"><use href="#i-warn"/></svg>
+      <span id="storeNoticeText">Billing bridge not detected — purchases run in DEMO mode (no charge).</span>
+    </div>
+  </div>
+</div>
+
+<!-- ================= QUESTS ================= -->
+<div class="screen" id="s-quests">
+  <div class="wrap">
+    <div class="row between">
+      <button class="btn icon-only ghost" data-back><svg class="ic"><use href="#i-back"/></svg></button>
+      <h2>MISSIONS</h2>
+      <span class="cur gem"><svg class="ic"><use href="#i-gem"/></svg><b class="gemChip">0</b></span>
+    </div>
+    <div class="tabs" id="questTabs">
+      <button class="tab on" data-tab="daily"><svg class="ic"><use href="#i-calendar"/></svg>DAILY</button>
+      <button class="tab" data-tab="weekly"><svg class="ic"><use href="#i-trophy"/></svg>WEEKLY</button>
+      <button class="tab" data-tab="achv"><svg class="ic"><use href="#i-star"/></svg>AWARDS</button>
+    </div>
+    <div class="col" id="questList" style="gap:9px"></div>
+  </div>
+</div>
+
+<!-- ================= DAILY ================= -->
+<div class="screen" id="s-daily">
+  <div class="wrap">
+    <div class="row between">
+      <button class="btn icon-only ghost" data-back><svg class="ic"><use href="#i-back"/></svg></button>
+      <h2>DAILY REWARD</h2>
+      <span class="cur gem"><svg class="ic"><use href="#i-gem"/></svg><b class="gemChip">0</b></span>
+    </div>
+    <div class="panel">
+      <div class="row between" style="margin-bottom:10px">
+        <div>
+          <div class="eyebrow">LOGIN STREAK</div>
+          <div style="font-size:22px;font-weight:900" id="streakText">0 DAY(S)</div>
+        </div>
+        <svg class="ic" style="font-size:34px;color:#ffc93c"><use href="#i-gift"/></svg>
+      </div>
+      <div class="daily-grid" id="dailyGrid"></div>
+    </div>
+    <button class="btn gold block" id="btnClaimDaily">CLAIM TODAY'S REWARD</button>
+    <div class="notice"><svg class="ic" style="font-size:14px"><use href="#i-warn"/></svg>
+      <span>Play every day to keep the streak. Day 7 pays out 60 gems.</span></div>
+  </div>
+</div>
+
+<!-- ================= LEADERBOARD ================= -->
+<div class="screen" id="s-board">
+  <div class="wrap">
+    <div class="row between">
+      <button class="btn icon-only ghost" data-back><svg class="ic"><use href="#i-back"/></svg></button>
+      <h2>RANKS</h2>
+      <span class="cur" id="cloudChip" style="font-size:10px">LOCAL</span>
+    </div>
+    <div class="seg" id="boardSeg"></div>
+    <div class="col" id="boardList" style="gap:6px"></div>
+    <div class="notice" id="boardNotice"><svg class="ic" style="font-size:14px"><use href="#i-cloud"/></svg>
+      <span id="boardNoticeText">Offline leaderboard with rival ghosts. Connect a backend to go global (see README).</span></div>
+  </div>
+</div>
+
+<!-- ================= SETTINGS ================= -->
+<div class="screen" id="s-settings">
+  <div class="wrap">
+    <div class="row between">
+      <button class="btn icon-only ghost" data-back><svg class="ic"><use href="#i-back"/></svg></button>
+      <h2>OPTIONS</h2>
+      <span style="width:42px"></span>
+    </div>
+    <div class="panel">
+      <div class="setting-row">
+        <div class="row" style="gap:9px"><svg class="ic" style="color:#8ae9ff"><use href="#i-sound-on"/></svg>
+          <div><div style="font-weight:700;font-size:14px">Sound effects</div><div class="tiny dim">Synth SFX</div></div></div>
+        <div class="switch on" id="swSound"></div>
+      </div>
+      <div class="setting-row">
+        <div class="row" style="gap:9px"><svg class="ic" style="color:#9fe8ff"><use href="#i-sparkle"/></svg>
+          <div><div style="font-weight:700;font-size:14px">Screen shake</div><div class="tiny dim">Impact feedback</div></div></div>
+        <div class="switch on" id="swShake"></div>
+      </div>
+      <div class="setting-row">
+        <div class="row" style="gap:9px"><svg class="ic" style="color:#ffc93c"><use href="#i-eye"/></svg>
+          <div><div style="font-weight:700;font-size:14px">Damage numbers</div><div class="tiny dim">Floating text</div></div></div>
+        <div class="switch on" id="swNums"></div>
+      </div>
+      <div class="setting-row">
+        <div class="row" style="gap:9px"><svg class="ic" style="color:#2ee6a8"><use href="#i-target"/></svg>
+          <div><div style="font-weight:700;font-size:14px">Auto-aim assist</div><div class="tiny dim">Weapons pick nearest targets</div></div></div>
+        <div class="switch on" id="swAim"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="eyebrow" style="margin-bottom:8px">PROFILE</div>
+      <div class="row between small" style="padding:6px 0"><span class="muted">Runs played</span><b id="stRuns">0</b></div>
+      <div class="row between small" style="padding:6px 0"><span class="muted">Total kills</span><b id="stKills">0</b></div>
+      <div class="row between small" style="padding:6px 0"><span class="muted">Wardens slain</span><b id="stBosses">0</b></div>
+      <div class="row between small" style="padding:6px 0"><span class="muted">Best level</span><b id="stLevel">1</b></div>
+      <div class="row between small" style="padding:6px 0"><span class="muted">Billing</span><b id="stBilling">DEMO</b></div>
+    </div>
+    <button class="btn danger block" id="btnReset" style="margin-top:auto">RESET ALL PROGRESS</button>
+    <div class="tiny dim center" id="buildLine">v2.0.0</div>
+  </div>
+</div>
+
+<!-- ================= HELP ================= -->
+<div class="screen" id="s-help">
+  <div class="wrap">
+    <div class="row between">
+      <button class="btn icon-only ghost" data-back><svg class="ic"><use href="#i-back"/></svg></button>
+      <h2>HOW TO PLAY</h2>
+      <span style="width:42px"></span>
+    </div>
+    <div class="panel col" style="gap:12px">
+      <div class="row" style="gap:10px"><svg class="ic" style="font-size:20px;color:#28e0ff"><use href="#i-run"/></svg>
+        <div><b>Move</b><div class="small muted">WASD / arrows on desktop, drag the left half of the screen on mobile.</div></div></div>
+      <div class="row" style="gap:10px"><svg class="ic" style="font-size:20px;color:#2ee6a8"><use href="#i-bolt"/></svg>
+        <div><b>Dash</b><div class="small muted">Space / Shift, or the green button. Brief invincibility — use it to escape swarms.</div></div></div>
+      <div class="row" style="gap:10px"><svg class="ic" style="font-size:20px;color:#ffc93c"><use href="#i-star"/></svg>
+        <div><b>Level up</b><div class="small muted">Collect gems. Every level offers three upgrades — weapons evolve at max level.</div></div></div>
+      <div class="row" style="gap:10px"><svg class="ic" style="font-size:20px;color:#ff6ec7"><use href="#i-skull"/></svg>
+        <div><b>Wardens</b><div class="small muted">Bosses appear on a timer. They drop a chest with a free upgrade.</div></div></div>
+      <div class="row" style="gap:10px"><svg class="ic" style="font-size:20px;color:#8b5cf6"><use href="#i-chart"/></svg>
+        <div><b>Progress</b><div class="small muted">Clear stages to unlock the next. Coins power permanent upgrades, gems unlock heroes and skins.</div></div></div>
+    </div>
+    <div class="notice"><svg.ic></svg.ic>
+      <span class="small">Tip: on Casual difficulty you take 45% less damage — perfect for learning a new stage.</span></div>
+  </div>
+</div>
+
+<!-- ================= LEVEL UP ================= -->
+<div class="screen" id="s-levelup">
+  <div class="wrap" style="justify-content:center">
+    <div class="center" style="margin-bottom:4px">
+      <div class="eyebrow" id="luEyebrow">LEVEL UP</div>
+      <h1 class="display" style="font-size:32px" id="luTitle">CHOOSE ONE</h1>
+    </div>
+    <div class="col" id="upCards" style="gap:10px"></div>
+  </div>
+</div>
+
+<!-- ================= PAUSE ================= -->
+<div class="screen" id="s-pause">
+  <div class="wrap" style="justify-content:center">
+    <div class="center" style="margin-bottom:10px">
+      <div class="eyebrow">RUN PAUSED</div>
+      <h1 class="display" style="font-size:34px">PAUSED</h1>
+    </div>
+    <div class="panel" id="pauseStats"></div>
+    <button class="btn primary block lg" id="btnResume"><svg class="ic"><use href="#i-play"/></svg> RESUME</button>
+    <button class="btn ghost block" id="btnRestart"><svg class="ic"><use href="#i-refresh"/></svg> RESTART STAGE</button>
+    <button class="btn ghost block" id="btnAbandon"><svg class="ic"><use href="#i-home"/></svg> ABANDON RUN</button>
+  </div>
+</div>
+
+<!-- ================= REVIVE ================= -->
+<div class="screen" id="s-revive">
+  <div class="wrap" style="justify-content:center">
+    <div class="center">
+      <div class="eyebrow" style="color:#ff8aa8">YOU WENT DOWN</div>
+      <h1 class="display" style="font-size:38px;background:linear-gradient(90deg,#ff5470,#ffb35c)">REVIVE?</h1>
+      <p class="small muted" style="margin-top:8px">Come back with 60% HP and a shockwave that clears the swarm.</p>
+    </div>
+    <div class="panel center" style="margin-top:6px">
+      <div class="eyebrow">FREE REVIVE IN</div>
+      <div style="font-size:40px;font-weight:900;letter-spacing:-.02em" id="reviveCount">5</div>
+    </div>
+    <button class="btn gold block lg" id="btnRevive"><svg class="ic"><use href="#i-gift"/></svg> WATCH AD & REVIVE</button>
+    <button class="btn ghost block" id="btnGiveUp">GIVE UP</button>
+    <div class="tiny dim center">Rewarded ad placeholder — wired to AdMob in the Android build.</div>
+  </div>
+</div>
+
+<!-- ================= RESULT ================= -->
+<div class="screen" id="s-result">
+  <div class="wrap">
+    <div class="center" style="margin-top:8px">
+      <div class="eyebrow" id="resEyebrow">STAGE 1</div>
+      <h1 class="display" id="resTitle" style="font-size:36px">CLEARED</h1>
+      <div class="row center stars" id="resStars" style="justify-content:center;margin-top:6px;font-size:20px"></div>
+    </div>
+    <div class="stat-grid" id="resStats"></div>
+    <div class="panel">
+      <div class="eyebrow" style="margin-bottom:8px">REWARDS</div>
+      <div class="row between">
+        <span class="row" style="gap:7px"><svg class="ic" style="color:#ffc93c"><use href="#i-coin"/></svg><b id="resCoins">+0</b></span>
+        <span class="row" style="gap:7px"><svg class="ic" style="color:#8fd8ff"><use href="#i-gem"/></svg><b id="resGems">+0</b></span>
+        <span class="row" style="gap:7px"><svg class="ic" style="color:#c084fc"><use href="#i-sparkle"/></svg><b id="resHeroXp">+0 XP</b></span>
+      </div>
+    </div>
+    <button class="btn gold block" id="btnRewardAd"><svg class="ic"><use href="#i-x2"/></svg> DOUBLE COINS (AD)</button>
+    <button class="btn primary block lg" id="btnNext" style="display:none">NEXT STAGE <svg class="ic"><use href="#i-arrow-right"/></svg></button>
+    <button class="btn ghost block" id="btnReplay"><svg class="ic"><use href="#i-refresh"/></svg> PLAY AGAIN</button>
+    <button class="btn ghost block" id="btnResultHome"><svg class="ic"><use href="#i-home"/></svg> MAIN MENU</button>
+  </div>
+</div>
+
+<script>{{JS}}</script>
+</body>
+</html>

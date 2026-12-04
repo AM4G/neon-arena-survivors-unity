@@ -1,14 +1,20 @@
-name: Build Android APK (Web fallback — no Unity license needed)
+name: Build Android APK (Web build — no Unity license needed)
 
-# This pipeline wraps the identical game (fallback-web-apk/www/index.html) in an
-# Android APK with Capacitor. It needs NO Unity license secret, so it produces a
-# downloadable APK immediately while the Unity pipeline is being set up.
+# Wraps docs/index.html (the playable v2 build) in a real Android APK with
+# Capacitor. No Unity license secret required, so it produces a downloadable,
+# installable APK on every run.
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish a GitHub Release with the APK attached"
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths:
+      - "docs/**"
       - "fallback-web-apk/**"
       - ".github/workflows/build-web-apk.yml"
 
@@ -37,26 +43,43 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # NOTE: GitHub's ubuntu-latest runner ships with the Android SDK preinstalled,
-      # so no setup action is needed (setup-android@v3 currently breaks on the
-      # cmdline-tools 16 image because the legacy 'tools' package was removed).
+      # GitHub's ubuntu-latest runner ships with the Android SDK preinstalled;
+      # android-actions/setup-android@v3 currently breaks on the cmdline-tools 16
+      # image (the legacy 'tools' package was removed), so we do not use it.
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      # docs/index.html is the single source of truth for the web build
-      # (it is also what GitHub Pages serves as the playable game).
-      - name: Copy game into web dir
+      # docs/ is the single source of truth for the web build.
+      - name: Stage web assets
         run: |
           mkdir -p www
           cp ../docs/index.html www/index.html
+          cp ../docs/manifest.json www/manifest.json
+          cp -r ../docs/icons www/icons
           ls -la www
 
       - name: Add Android platform
         run: npx cap add android
 
-      - name: Sync web assets
+      - name: Sync project
         run: npx cap sync android
+
+      - name: Apply launcher icons
+        run: |
+          for d in android-res/mipmap-*; do
+            name=$(basename "$d")
+            mkdir -p "android/app/src/main/res/$name"
+            cp "$d"/*.png "android/app/src/main/res/$name/"
+          done
+          echo "launcher icons applied:"
+          find android/app/src/main/res -name "ic_launcher*.png" | head -10
+
+      - name: Set app version
+        run: |
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i 's/versionName "[^"]*"/versionName "2.0.0"/' android/app/build.gradle
+          grep -n -m4 "version" android/app/build.gradle
 
       - name: Build debug APK
         run: |
@@ -67,26 +90,38 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p ../dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk ../dist/NeonArenaSurvivors-web.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk ../dist/NeonArenaSurvivors.apk
           ls -la ../dist
+          echo "size: $(du -h ../dist/NeonArenaSurvivors.apk | cut -f1)"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NeonArenaSurvivors-Web-APK
-          path: dist/NeonArenaSurvivors-web.apk
+          name: NeonArenaSurvivors-APK
+          path: dist/NeonArenaSurvivors.apk
           retention-days: 90
 
-      - name: Attach APK to Release
-        if: github.event_name == 'workflow_dispatch'
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: web-apk-${{ github.run_number }}
-          name: "Neon Arena Survivors — Web APK (build ${{ github.run_number }})"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v2.0.0-build{0}', github.run_number) }}
+          name: "Neon Arena Survivors v2 — Android APK"
           body: |
-            Working APK built from the HTML5 version of Neon Arena Survivors (Capacitor wrapper).
-            Install on any Android 7+ device. This is the stopgap build — the Unity build
-            (workflow "Build Android APK (Unity)") produces the native version.
-          files: dist/NeonArenaSurvivors-web.apk
+            ## Neon Arena Survivors v2
+
+            Download **NeonArenaSurvivors.apk** and install it (allow "install from unknown sources").
+
+            **What's new in v2**
+            - 7 stages with objectives, stars and an endless mode
+            - 4 heroes that level up permanently, 6 skins
+            - 5 weapons with evolutions, 12 passives, 3 difficulty modes
+            - Wardens every stage, chest rewards, revive
+            - Missions, weekly goals, daily streak, awards
+            - Coin shop + gem store (starter pack, season pass, skins)
+            - Rebuilt visual language: custom SVG icon set, no emoji
+          files: dist/NeonArenaSurvivors.apk
+          draft: false
+          prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

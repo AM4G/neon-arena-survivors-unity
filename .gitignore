@@ -40,3 +40,7 @@ Thumbs.db
 node_modules/
 fallback-web-apk/node_modules/
 fallback-web-apk/android/
+
+# local build artefacts
+build/
+fallback-web-apk/www/

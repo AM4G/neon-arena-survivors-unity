@@ -1,124 +1,120 @@
-# 🎮 Neon Arena Survivors — Unity MVP (Android)
+# Neon Arena Survivors — v2 🎮
 
-بازی کامل سبک **Vampire Survivors** ساخته‌شده با **Unity 6** — با خروجی **APK** که به‌صورت خودکار روی **GitHub Actions** ساخته می‌شود.
+بازی بقا-روج‌لایت (سبک Vampire Survivors) برای اندروید.
+نسخهٔ v2 یک **بازطراحی کامل** بر اساس فیدبک تو است: سختی، تنوع، پیشرفت، اقتصاد و کیفیت بصری همه عوض شده‌اند.
 
-> این نسخهٔ Unity جایگزین نسخهٔ HTML است: همان بازی، اما موتور سه‌بعدی، نور، دوربین ارتوگرافیک، صدای سنتزشده و UI کامل uGUI.
+| | |
+|---|---|
+| 🎮 **بازی در مرورگر** | https://am4g.github.io/neon-arena-survivors-unity/ |
+| 📱 **دانلود APK** | [Releases → NeonArenaSurvivors.apk](https://github.com/AM4G/neon-arena-survivors-unity/releases/latest) |
+| 🧩 **سورس بازی** | `src/` (data / engine / ui) + `build.py` |
+| 🛠 **پروژه Unity** | `Assets/` (پورت v2 در مرحلهٔ بعد) |
 
 ---
 
-## ✅ همین حالا قابل استفاده
+## 🔧 هر ایرادی که گفتی، چه کاری شد
 
-| چی | لینک |
+| ایراد تو | راه‌حل در v2 |
 |---|---|
-| 🎮 **بازی در مرورگر** | https://am4g.github.io/neon-arena-survivors-unity/ |
-| 📱 **دانلود APK (۳.۶MB، اندروید ۷+)** | [NeonArenaSurvivors-web.apk](https://github.com/AM4G/neon-arena-survivors-unity/releases/download/web-apk-3/NeonArenaSurvivors-web.apk) |
-| 🧩 **پروژه Unity** | همین ریپو (پوشهٔ `Assets/`) |
+| **سختی مراحل خیلی زیاده** | سه درجهٔ سختی (Casual = ۴۵٪ دمیج کمتر)، آی‌فریم ۰.۷۵ ثانیه، ریجن پایه، شفا ۲۲٪ جان از هر دراپ، مرحلهٔ ۱ فقط ۹۰ ثانیه و آسان، باس‌ها تدریجی |
+| **تکراری بودن** | ۷ مرحله با هدف متفاوت (بقا / کشتن / باس) + Endless، ۵ سلاح با **Evolution**، ۱۲ پسیو، ۵ نوع دشمن + Warden، پالت رنگی جدا برای هر مرحله |
+| **دلیلی برای هزینه کردن نبود** | اقتصاد دوگانه (سکه/جم)، فروشگاه با **Starter Pack**، **Neon Pass**، اسکین، هیروهای قابل آنلاک، ریموو تبلیغ، و مأموریت/استریک روزانه که بازیکن را نگه می‌دارد |
+| **کیفیت پایین بصری** | کل آیکون‌های ایموجی حذف و با **۳۹ آیکون SVG دست‌ساز** جایگزین شد؛ پنل‌های شیشه‌ای، گرادیان نئونی، دشمن‌های چندضلعی متمایز، پارالاکس، تلگراف اسپاون، هیت‌فلش، لرزش دوربین، اعداد دمیج |
+| **سطح‌بندی نداشت** | ساختار کامل Stage: قفل/باز شدن، **۳ ستاره** بر اساس جان باقی‌مانده، رکورد هر مرحله، لیدربورد جدا برای هر مرحله |
+| **آنلاین/IAP نبود** | آداپتر **Play Billing** (Cordova Purchase / پلاگین نیتیو) + لیدربورد آنلاین با Cloud آماده؛ در وب به‌صورت DEMO با برچسب شفاف |
 
-APK بالا با پایپ‌لاین GitHub Actions ساخته و تست شده (build سبز ✅). برای نصب، «نصب از منابع ناشناس» را فعال کن.
+---
 
-## ⚡ ساخت مجدد APK وب (بدون هیچ تنظیمی)
+## 🎯 طراحی بالانس (v2)
 
-1. برو به تب **Actions** همین ریپو.
-2. ورک‌فلوی **«Build Android APK (Web fallback)»** را انتخاب کن → **Run workflow**.
-3. بعد از ~۵ دقیقه، از بخش **Artifacts** فایل `NeonArenaSurvivors-Web-APK` را دانلود کن.
+- **Casual / Normal / Hard** — سختی روی دمیج دشمن و پاداش اثر می‌گذارد (Hard = ۱.۶ برابر پاداش).
+- جان بازیکن: ۷۸ تا ۱۶۵ بر اساس هیرو + آپگرید دائمی + لِوِل هیرو.
+- آی‌فریم بعد از ضربه ۰.۷۵s و ۱.۸ ثانیه مصونیت در شروع ران.
+- منحنی لِوِل‌آپ: `6 + lvl*4 + lvl^1.55` (لِول‌آپ سریع در دقایق اول = حس قدرت).
+- هر مرحله ۳ ستاره: پاک‌سازی، جان ≥۴۰٪، جان ≥۷۰٪.
+- Endless با رشد تصاعدی برای رقابت در لیدربورد.
 
-این مسیر به **هیچ لایسنس Unity** نیاز ندارد و همان بازی را به‌صورت APK می‌دهد (نسخهٔ HTML داخل پوستهٔ Capacitor).
+## 🧠 سیستم‌های پیشرفت (ضد تکرار)
 
-## 🏆 راه اصلی: APK نیتیو Unity
+- **هیرو XP دائمی:** هر هیرو لِوِل می‌گیرد → جان و دمیج بیشتر.
+- **آپگرید دائمی با سکه:** ۶ شاخه تا ۱۲ لِوِل.
+- **مأموریت روزانه (۳)** و **هفتگی (۳)** با پاداش جم.
+- **جایزهٔ ورود ۷ روزه** با استریک.
+- **۸ نشان (Awards)** برای اهداف بلندمدت.
+- **اسکین** و **هیروی قابل آنلاک** با جم.
 
-1. تب **Actions** → ورک‌فلوی **«Build Android APK (Unity)»** → **Run workflow**.
-2. برای این یکی، **یک‌بار** باید لایسنس Unity را به‌عنوان Secret اضافه کنی (پایین توضیح داده شده).
+## 💰 اقتصاد و درآمد
 
-### افزودن لایسنس Unity (یک‌بار برای همیشه)
+| محصول | قیمت | محتوا |
+|---|---|---|
+| 80 / 500 / 1,200 / 3,000 جم | $0.99 – $19.99 | پک جم + سکه |
+| Starter Pack | $2.99 | ۵۰۰ جم + ۶هزار سکه + هیرو Echo (یک‌بار) |
+| Remove Interstitials | $2.99 | حذف تبلیغ میان‌صفحه‌ای |
+| Neon Pass (S1) | $4.99 | ۳۰ تیر پاداش + ۲ برابر جایزهٔ روزانه |
 
-Settings → Secrets and variables → Actions → **New repository secret**:
+تبلیغ جایزه‌دار (Rewarded): **Revive**، **دو برابر سکه**، **۱۵ جم**، **صندوق رایگان**.
 
-| Secret | مقدار |
-|---|---|
-| `UNITY_EMAIL` | ایمیل حساب Unity |
-| `UNITY_PASSWORD` | پسورد حساب Unity |
-| `UNITY_LICENSE` | محتوای Base64 فایل `Unity_lic.ulf` |
+### برای فعال شدن پرداخت واقعی چه لازم است
+1. حساب **Google Play Console** (۲۵$ یک‌بار) + آپلود AAB.
+2. ساخت محصولات در Play Console با همان SKUهای `src/data.js` (`gems_small`, `starter`, ...).
+3. نصب پلاگین پرداخت در پروژهٔ Capacitor:
+   ```bash
+   npm i cordova-plugin-purchase
+   npx cap sync android
+   ```
+   بازی خودش `window.CdvPurchase` را تشخیص می‌دهد و از حالت DEMO خارج می‌شود (`IAP.init()` در `src/ui.js`).
+4. برای تبلیغات: `@capacitor-community/admob` و جایگزینی هک‌های `btnRevive` / `btnRewardAd` با `showRewardVideoAd()`.
 
-**گرفتن فایل `Unity_lic.ulf`:**
-- یک بار Unity Hub را نصب کن و با لایسنس **Personal (رایگان)** وارد شو و یک پروژه باز کن.
-- مسیر فایل:
-  - Windows: `C:\ProgramData\Unity\Unity_lic.ulf`
-  - macOS: `/Library/Application Support/Unity/Unity_lic.ulf`
-  - Linux: `~/.local/share/unity3d/Unity/Unity_lic.ulf`
-- تبدیل به Base64:
-  - Linux: `base64 -w0 Unity_lic.ulf`
-  - macOS: `base64 -i Unity_lic.ulf`
-  - Windows (PowerShell): `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\ProgramData\Unity\Unity_lic.ulf"))`
-- خروجی را در Secret با نام `UNITY_LICENSE` بگذار.
+## 🌐 آنلاین کردن لیدربورد
 
-بعد از آن، هر بار که ورک‌فلو را اجرا کنی APK ساخته می‌شود و هم روی **Artifacts** و هم روی **Releases** قابل دانلود است.
+لیدربورد آفلاین همین حالا کار می‌کند (۲۰ رقیب + رکورد تو). برای آنلاین:
+راهنمای کامل + کد Cloudflare Worker و Supabase در [`docs/LEADERBOARD.md`](docs/LEADERBOARD.md). بعد از دیپلوی فقط یک خط را عوض کن:
 
-نسخهٔ Unity پین‌شده: **6000.0.85f1** (Unity 6 LTS) — همان نسخه‌ای که ایمیج رسمی game-ci برایش موجود است. اگر می‌خواهی نسخهٔ دیگری بیلد کنی، در `.github/workflows/build-android-apk.yml` مقدار `unityVersion` را عوض کن.
+```js
+const CLOUD_URL = 'https://your-endpoint.example.com';   // src/ui.js
+```
 
-## 🧱 اجرای پروژه به‌صورت محلی
+## 📱 گرفتن APK از GitHub (بدون هیچ تنظیمی)
 
-1. **Unity Hub** → نصب **Unity 6000.0.85f1** + ماژول **Android Build Support** (همراه SDK/NDK/JDK).
-2. پروژه را با `Add project from disk` باز کن (ریشهٔ همین ریپو).
-3. منوی **Neon Arena → Create Main Scene** را بزن (صحنه از کد ساخته می‌شود؛ فایل صحنه در ریپو نیست).
-4. منوی **Neon Arena → Configure Player Settings (Android)**.
-5. **File → Build Settings → Android → Build**.
+1. تب **Actions** → **Build Android APK (Web build)** → **Run workflow**.
+2. حدود ۵ دقیقه بعد، فایل APK در **Artifacts** و در **Releases** آماده است.
 
-یا مستقیم با CLI:
+آیکون لانچر اندروید هم به‌صورت خودکار از `fallback-web-apk/android-res/` اعمال می‌شود.
+
+## 🛠 ساخت محلی
+
 ```bash
-Unity -batchmode -quit -projectPath . -executeMethod SceneSetup.CreateScene
-Unity -batchmode -quit -projectPath . -executeMethod SceneSetup.ConfigurePlayer
-Unity -batchmode -quit -projectPath . -executeMethod CIBuild.PerformBuild
+# بازی: از src/ به docs/index.html
+python3 build.py
+
+# آیکون‌ها (نیاز به Pillow)
+python3 tools/make_icons.py
+
+# تست/باز کردن
+python3 -m http.server -d docs 8080
 ```
 
-## 🎯 چه چیزی داخل بازی هست؟
+## 🧩 وضعیت Unity
 
-- **۳ هیرو:** Nova (متعادل) / Blaze (سریع، ۲۰٪ دمیج بیشتر) / Titan (تانک، ۱۵۰ جان + زره)
-- **۴ سلاح خودکار:** Magic Bolt (شلیک)، Orbit Blades (چاقو دور خود)، Nova Pulse (موج انفجاری)، Chain Lightning (صاعقهٔ زنجیره‌ای)
-- **۱۵ آپگرید درون‌ران** با سیستم کارت سه‌گزینه‌ای
-- **۵ دشمن + باس هر ۹۰ ثانیه** با صندوق جایزه (Chest)
-- **موج‌ها (Wave)** هر ۳۰ ثانیه با افزایش سختی، اسپاونر با منحنی رشد
-- **حرکت + داش (Dash) با i-frames**، جوی‌استیک لمسی، کنترل کیبورد
-- **سیستم سکه و فروشگاه دائمی** (Vitality / Swift / Power / Magnet) با ذخیره‌سازی `PlayerPrefs`
-- **Revive یک‌باره** در هر ران + منوی Pause + صفحهٔ Game Over با آمار
-- **صدا:** همهٔ افکت‌ها به‌صورت پروسیجرال در زمان اجرا ساخته می‌شوند (هیچ فایل صوتی لازم نیست)
-- **دوربین:** ارتوگرافیک با follow و screen shake، نور و متریال نئونی (Emission)
+پروژهٔ Unity در `Assets/` نسخهٔ **v1** است (بازی کامل و قابل بیلد، اما با طراحی قدیم).
+دلیل تأخیر پورت: طراحی v2 (بالانس، ساختار مرحله، اقتصاد) اول روی نسخهٔ وب اعتبارسنجی می‌شود، بعد به Unity منتقل می‌شود تا دوباره‌کاری و بیلدهای کورکورانه نداشته باشیم.
+ورک‌فلوی Unity (`build-android-apk.yml`) آماده است و فقط به Secretهای `UNITY_LICENSE` / `UNITY_EMAIL` / `UNITY_PASSWORD` نیاز دارد (توضیح در پایین فایل).
 
-## 📁 ساختار پروژه
+## 📂 ساختار
 
 ```
-Assets/
-  Scripts/
-    GameBootstrap.cs     ← نقطهٔ ورود: کل دنیا + UI را در زمان اجرا می‌سازد
-    GameManager.cs       ← استیت بازی، آمار ران، سکه
-    PlayerController.cs  ← حرکت، داش، جان، XP، لول
-    WeaponSystem.cs      ← چهار سلاح
-    Enemy.cs             ← دشمن‌ها و دراپ‌ها
-    EnemySpawner.cs      ← اسپاون، موج، باس
-    UpgradeSystem.cs     ← کارت‌های آپگرید
-    Pickup.cs            ← جم XP، دراپ جان، صندوق
-    Projectile.cs        ← شلیک‌ها
-    UIManager.cs         ← تمام UI با uGUI
-    VirtualJoystick.cs   ← جوی‌استیک لمسی
-    AudioManager.cs      ← SFX پروسیجرال
-    CameraFollow.cs / DamageNumber.cs / SaveSystem.cs
-  Editor/
-    SceneSetup.cs        ← ساخت صحنه + تنظیمات اندروید از منو
-    CIBuild.cs           ← بیلد اندروید برای GitHub Actions
-.github/workflows/
-  build-android-apk.yml  ← بیلد Unity → APK (نیاز به لایسنس)
-  build-web-apk.yml      ← بیلد Capacitor → APK (بدون لایسنس)
-fallback-web-apk/        ← نسخهٔ HTML همان بازی + پروژهٔ Capacitor
+src/
+  data.js     ← همهٔ اعداد: هیروها، مراحل، سلاح‌ها، پسیوها، دشمن‌ها، اقتصاد
+  engine.js   ← شبیه‌سازی + رندر (بدون DOM)
+  ui.js       ← ذخیره‌سازی، صدا، IAP، Cloud، مأموریت‌ها، تمام صفحه‌ها
+  style.css   ← سیستم طراحی (توکن‌ها، پنل، دکمه، HUD)
+  sprite.svg  ← ۳۹ آیکون SVG (بدون ایموجی)
+  shell.html  ← اسکلت HTML صفحه‌ها
+build.py      ← ساخت docs/index.html تک‌فایلی
+docs/         ← خروجی قابل اجرا (GitHub Pages) + راهنمای لیدربورد
+fallback-web-apk/ ← پروژهٔ Capacitor + آیکون‌های لانچر
+Assets/       ← پروژهٔ Unity (v1)
 ```
-
-نکتهٔ فنی: بازی **هیچ asset باینری** (مدل، تکسچر، صدا، پریفب) ندارد؛ همه‌چیز از کد ساخته می‌شود. به همین دلیل پروژه روی یک نصب تمیز Unity بدون هیچ مراحل ایمپورت، کامپایل و بیلد می‌شود.
-
-## 💰 درآمدزایی (قدم بعدی)
-
-- **AdMob Rewarded** روی دکمهٔ Revive (هوک آماده است: `UIManager.DoRevive()`)
-- **IAP:** حذف تبلیغ + بستهٔ سکه (Google Play Billing)
-- **انتشار:** برای Google Play باید به‌جای APK خروجی **AAB** بدهی و امضا کنی:
-  - Keystore بساز و در Secrets بگذار (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASS`, ...)
-  - در `CIBuild` مقدار `EditorUserBuildSettings.buildAppBundle = true` را فعال کن.
 
 ## 📜 لایسنس
-MIT — استفادهٔ تجاری آزاد است.
+MIT
