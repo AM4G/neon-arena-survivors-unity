@@ -28,8 +28,10 @@ jobs:
 
       - name: Check for service account secret
         id: check
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
-          if [ -z "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" ]; then
+          if [ -z "$SA" ]; then
             echo "found=false" >> $GITHUB_OUTPUT
             echo "::notice::FIREBASE_SERVICE_ACCOUNT is not set — skipping Firebase deploy. See docs/FIREBASE_SETUP.md"
           else
@@ -38,10 +40,12 @@ jobs:
 
       - name: Write credentials
         if: steps.check.outputs.found == 'true'
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           mkdir -p "$HOME/.config"
-          printf '%s' '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' | base64 -d > "$HOME/.config/gcloud-sa.json" 2>/dev/null \
-            || printf '%s' '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > "$HOME/.config/gcloud-sa.json"
+          printf '%s' "$SA" > /tmp/sa.txt
+          base64 -d /tmp/sa.txt > "$HOME/.config/gcloud-sa.json" 2>/dev/null || cp /tmp/sa.txt "$HOME/.config/gcloud-sa.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$HOME/.config/gcloud-sa.json" >> $GITHUB_ENV
 
       - name: Deploy hosting + firestore rules

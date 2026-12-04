@@ -66,12 +66,22 @@ jobs:
         run: npx cap sync android
 
       - name: Add google-services.json (optional)
-        if: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
+        # needed only if you later add native @capacitor-firebase/* plugins
+        # NOTE: `secrets` is not allowed in a step-level `if:`, so we test it in the shell.
+        env:
+          GS_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          # needed only if you later add native @capacitor-firebase/* plugins
-          printf '%s' '${{ secrets.GOOGLE_SERVICES_JSON }}' | base64 -d > android/app/google-services.json
-          echo "google-services.json written"
-          head -c 120 android/app/google-services.json; echo
+          if [ -z "$GS_JSON" ]; then
+            echo "::notice::GOOGLE_SERVICES_JSON not set - skipping native Firebase config"
+            exit 0
+          fi
+          printf '%s' "$GS_JSON" > /tmp/gs.json
+          if base64 -d /tmp/gs.json > android/app/google-services.json 2>/dev/null; then
+            echo "google-services.json written (base64)"
+          else
+            cp /tmp/gs.json android/app/google-services.json
+            echo "google-services.json written (raw)"
+          fi
 
       - name: Apply launcher icons
         run: |
