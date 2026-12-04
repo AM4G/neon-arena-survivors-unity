@@ -44,6 +44,14 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      # docs/index.html is the single source of truth for the web build
+      # (it is also what GitHub Pages serves as the playable game).
+      - name: Copy game into web dir
+        run: |
+          mkdir -p www
+          cp ../docs/index.html www/index.html
+          ls -la www
+
       - name: Add Android platform
         run: npx cap add android
 
