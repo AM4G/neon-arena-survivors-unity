@@ -6,7 +6,13 @@
 
 ---
 
-## ⚡ سریع‌ترین راه گرفتن APK (بدون هیچ تنظیمی)
+## ✅ APK آماده (همین حالا قابل نصب)
+
+**[⬇️ دانلود NeonArenaSurvivors-web.apk](https://github.com/AM4G/neon-arena-survivors-unity/releases/latest)** — ۳.۶ مگابایت، اندروید ۷+
+
+این APK با گلوله‌ی موفق روی GitHub Actions ساخته شده و تست شده است. روی گوشی نصب کن (فعال‌سازی «نصب از منابع ناشناس»).
+
+## ⚡ ساخت مجدد APK وب (بدون هیچ تنظیمی)
 
 1. برو به تب **Actions** همین ریپو.
 2. ورک‌فلوی **«Build Android APK (Web fallback)»** را انتخاب کن → **Run workflow**.

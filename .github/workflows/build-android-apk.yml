@@ -29,6 +29,16 @@ jobs:
         with:
           lfs: true
 
+      - name: Check Unity license secret
+        run: |
+          if [ -z "${{ secrets.UNITY_LICENSE }}" ]; then
+            echo "::error::UNITY_LICENSE secret is missing."
+            echo "Add UNITY_LICENSE / UNITY_EMAIL / UNITY_PASSWORD in:"
+            echo "  Settings -> Secrets and variables -> Actions"
+            echo "Full instructions: README.md -> 'افزودن لایسنس Unity'"
+            exit 1
+          fi
+
       # Speeds up repeat builds massively (Unity's Library folder is cached)
       - name: Cache Unity Library
         uses: actions/cache@v4
