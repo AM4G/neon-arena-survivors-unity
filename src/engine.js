@@ -59,7 +59,7 @@ function startRun(stageIdx, diffKey) {
     armor: hero.armor,
     crit: hero.crit,
     magnet: 110,
-    regen: 0.35,
+    regen: 0.6,
     xpMul: 1, haster: 1, areaMul: 1, luckMul: 1,
     extraProjectiles: 0,
     lvl: 1, xp: 0, xpNext: 10,

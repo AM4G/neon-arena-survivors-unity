@@ -7,7 +7,7 @@
 <meta name="description" content="Neon Arena Survivors — a stage-based survival roguelite for Android.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="manifest" href="manifest.json">
+<link rel="manifest" href="manifest.json">
 <title>Neon Arena Survivors</title>
 <style>/* ============================================================
    NEON ARENA SURVIVORS v2 — design system
@@ -750,11 +750,11 @@ const STAGES = [
     rewardCoins: 180, rewardGems: 5, stars: [1, 1.35, 1.7] },
   { id: 2, name: 'Chrome Alley', sub: 'Kill or be killed in the tight corridors', dur: 120,
     goal: { type: 'kills', n: 110 }, palette: ['#0d1226', '#1a2340', '#7ef4ff'],
-    spawn: 0.62, hp: 1.0, dmg: 0.9, bosses: [],
+    spawn: 0.74, hp: 0.95, dmg: 0.9, bosses: [],
     rewardCoins: 260, rewardGems: 8, stars: [1, 1.4, 1.8] },
   { id: 3, name: 'Violet Reactor', sub: 'Something enormous is waking up', dur: 150,
     goal: { type: 'boss', n: 1 }, palette: ['#150a2e', '#2a1152', '#c084fc'],
-    spawn: 0.58, hp: 1.15, dmg: 1.0, bosses: [80],
+    spawn: 0.66, hp: 1.1, dmg: 1.0, bosses: [80],
     rewardCoins: 380, rewardGems: 12, stars: [1, 1.45, 1.9] },
   { id: 4, name: 'Ion Wastes', sub: 'The storm never stops here', dur: 180,
     goal: { type: 'kills', n: 240 }, palette: ['#061a1e', '#0b2f38', '#2ee6a8'],
@@ -965,7 +965,7 @@ function startRun(stageIdx, diffKey) {
     armor: hero.armor,
     crit: hero.crit,
     magnet: 110,
-    regen: 0.35,
+    regen: 0.6,
     xpMul: 1, haster: 1, areaMul: 1, luckMul: 1,
     extraProjectiles: 0,
     lvl: 1, xp: 0, xpNext: 10,
