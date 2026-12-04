@@ -90,6 +90,8 @@ function startRun(stageIdx, diffKey) {
   G.dmgTakenMul = G.diff.dmg;
   G.state = 'run';
 
+  if (typeof FB !== 'undefined') FB.log('run_start', { stage: G.stage.id, difficulty: G.diffKey, hero: p.heroId });
+
   // opening wave: a few enemies already closing in (empty screens feel dead)
   const openN = 6;
   for (let i = 0; i < openN; i++) {
@@ -146,6 +148,14 @@ function endRun(cleared) {
   if (score > (prof.bestScore[G.stage.id] || 0)) prof.bestScore[G.stage.id] = score;
   Leaderboard.submit(score, G.stage.id);
   Save.write();
+  if (typeof FB !== 'undefined') {
+    FB.log(cleared ? 'stage_clear' : 'run_end', {
+      stage: G.stage.id, difficulty: G.diffKey, cleared: cleared ? 1 : 0,
+      stars: stars, kills: G.kills, level: G.p.lvl, seconds: Math.round(dur),
+      score: score, revives: G.revivesUsed
+    });
+    FB.pushSave();
+  }
 
   G.state = 'result';
   const result = {
@@ -159,6 +169,7 @@ function endRun(cleared) {
 
 function queueLevelUp() {
   G.p.lvl++;
+  if (typeof FB !== 'undefined') FB.log('level_up', { level: G.p.lvl, stage: G.stage ? G.stage.id : 0 });
   G.p.xpNext = Math.round(6 + G.p.lvl * 4 + Math.pow(G.p.lvl, 1.55));
   G.pendingLevels = Math.min(3, (G.pendingLevels || 0) + 1);
   G.levelUps++;
@@ -243,7 +254,7 @@ function spawnEnemy(type, atAngle, atDist) {
   const base = ENEMY_TYPES[type];
   const stage = G.stage;
   const grow = 1 + (G.t / 100) * 0.45 + (G.stage.endless ? G.t / 260 : 0);
-  const hpMul = stage.hp * grow * G.diff.hp;
+  const hpMul = stage.hp * grow * G.diff.hp * (typeof Balance !== 'undefined' ? Balance.cfg.hpMul : 1);
   const ang = atAngle !== undefined ? atAngle : rnd(0, TAU);
   const d = atDist !== undefined ? atDist : spawnDist() + rnd(0, 90);
   const x = clamp(G.p.x + Math.cos(ang) * d, -ARENA, ARENA);
@@ -251,7 +262,7 @@ function spawnEnemy(type, atAngle, atDist) {
   G.enemies.push({
     type, x, y, r: base.r, hp: base.hp * hpMul, maxHp: base.hp * hpMul,
     speed: base.speed * rnd(0.9, 1.1) * (1 + G.t / 900),
-    dmg: base.dmg * (0.9 + stage.dmg * 0.1) * G.diff.dmg,
+    dmg: base.dmg * (0.9 + stage.dmg * 0.1) * G.diff.dmg * (typeof Balance !== 'undefined' ? Balance.cfg.dmgMul : 1),
     xp: base.xp, score: base.score, boss: !!base.boss, color: base.color,
     flash: 0, slow: 0, vx: 0, vy: 0, hitCd: 0, atkCd: rnd(2, 3.4), chargeT: 0, ang, born: G.t
   });
@@ -295,6 +306,7 @@ function killEnemy(e) {
   if (e.boss) {
     dropGem(e.x, e.y, 0, 'chest');
     G.bosses++;
+    if (typeof FB !== 'undefined') FB.log('boss_kill', { stage: G.stage.id, time: Math.round(G.t) });
     G.bossRef = null;
     UI.bossBar(false);
     toast('WARDEN DOWN — CHEST DROPPED');
@@ -421,7 +433,7 @@ function updateRun(dt) {
 
   // ---------- enemies ----------
   G.spawnT -= dt;
-  const rate = Math.max(0.26, stage.spawn - G.t * 0.0035);
+  const rate = Math.max(0.26, (stage.spawn - G.t * 0.0035) / (typeof Balance !== 'undefined' ? Balance.cfg.spawnMul : 1));
   const maxEnemies = 150;
   if (G.spawnT <= 0 && G.enemies.length < maxEnemies) {
     G.spawnT = rate;
@@ -537,7 +549,7 @@ function updateRun(dt) {
     if (d < p.r + g.r + 6) {
       g.dead = true;
       if (g.kind === 'xp') {
-        const gain = g.v * p.xpMul;
+        const gain = g.v * p.xpMul * (typeof Balance !== 'undefined' ? Balance.cfg.xpMul : 1);
         p.xp += gain;
         Audio.sfx('gem');
         while (p.xp >= p.xpNext) { p.xp -= p.xpNext; queueLevelUp(); }

@@ -408,7 +408,12 @@ button{font-family:inherit;color:inherit;border:none;background:none;cursor:poin
         <button class="cur coin" data-goto="store"><svg class="ic"><use href="#i-coin"/></svg><b id="chipCoins">0</b><span class="plus">+</span></button>
         <button class="cur gem" data-goto="store"><svg class="ic"><use href="#i-gem"/></svg><b id="chipGems">0</b><span class="plus">+</span></button>
       </div>
-      <button class="btn icon-only ghost" data-goto="settings" aria-label="Settings"><svg class="ic"><use href="#i-settings"/></svg></button>
+      <div class="row" style="gap:6px">
+        <button class="cur" id="titleCloud" data-goto="settings" style="font-size:10px;letter-spacing:.08em">
+          <svg class="ic"><use href="#i-cloud"/></svg> OFFLINE
+        </button>
+        <button class="btn icon-only ghost" data-goto="settings" aria-label="Settings"><svg class="ic"><use href="#i-settings"/></svg></button>
+      </div>
     </div>
 
     <div class="hero-art">
@@ -602,6 +607,18 @@ button{font-family:inherit;color:inherit;border:none;background:none;cursor:poin
       </div>
     </div>
     <div class="panel">
+      <div class="row between" style="margin-bottom:8px">
+        <div class="eyebrow">FIREBASE CLOUD</div>
+        <span class="tiny" id="cloudStatus" style="font-weight:800">OFF</span>
+      </div>
+      <div class="row between small" style="padding:4px 0"><span class="muted">Account</span><b id="cloudUid">—</b></div>
+      <div class="row between small" style="padding:4px 0"><span class="muted">Last sync</span><b id="cloudLastSync">never</b></div>
+      <div class="row" style="gap:6px;margin-top:10px">
+        <button class="btn sm grow" id="btnCloudUp"><svg class="ic"><use href="#i-arrow-right"/></svg> UPLOAD</button>
+        <button class="btn sm grow" id="btnCloudDown"><svg class="ic"><use href="#i-cloud"/></svg> DOWNLOAD</button>
+      </div>
+    </div>
+    <div class="panel">
       <div class="eyebrow" style="margin-bottom:8px">PROFILE</div>
       <div class="row between small" style="padding:6px 0"><span class="muted">Runs played</span><b id="stRuns">0</b></div>
       <div class="row between small" style="padding:6px 0"><span class="muted">Total kills</span><b id="stKills">0</b></div>
@@ -706,7 +723,31 @@ button{font-family:inherit;color:inherit;border:none;background:none;cursor:poin
   </div>
 </div>
 
-<script>/* ============================================================
+<script>/* ------------------------------------------------------------------
+   FIREBASE WEB CONFIG
+   ------------------------------------------------------------------
+   1. console.firebase.google.com  ->  new project
+   2. Project settings -> Your apps -> Web  ->  copy the config object
+   3. Paste it below (this file is NOT a secret: Firebase web keys are
+      public by design — your data is protected by Firestore rules,
+      see docs/firestore.rules)
+   4. python3 build.py   (rebuilds docs/index.html with the config baked in)
+   ------------------------------------------------------------------ */
+window.FIREBASE_CONFIG = null;
+/*  Example — replace the null above with your own object:
+
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSy....",
+  authDomain: "neon-arena.firebaseapp.com",
+  projectId: "neon-arena",
+  storageBucket: "neon-arena.appspot.com",
+  messagingSenderId: "1234567890",
+  appId: "1:1234567890:web:abcdef123456"
+};
+*/
+
+
+/* ============================================================
    DATA — everything tunable lives here (balance, content, economy)
    ============================================================ */
 const GAME_VERSION = '2.0.0';
@@ -905,6 +946,296 @@ const ACHIEVEMENTS = [
 
 
 /* ============================================================
+   FIREBASE INTEGRATION
+   ------------------------------------------------------------
+   Auth (anonymous)  ·  Firestore cloud save  ·  global leaderboard
+   Analytics          ·  live balance config
+   Everything degrades gracefully: with no config (or no network)
+   the game keeps working on localStorage only.
+   ============================================================ */
+const FB_SDK = 'https://www.gstatic.com/firebasejs/10.12.5';
+
+const FB = {
+  status: 'off',            // off | connecting | online | error
+  uid: null,
+  name: null,
+  error: '',
+  lastSync: 0,
+  saveTimer: null,
+  listeners: [],
+  cfgDoc: null,
+  _mod: null,
+
+  onStatus(fn) { this.listeners.push(fn); },
+  _emit() { this.listeners.forEach(f => { try { f(this.status); } catch (e) { } }); },
+  set(status, err) {
+    this.status = status;
+    this.error = err || '';
+    this._emit();
+  },
+
+  get available() { return this.status === 'online'; },
+  get configured() { return !!(window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.projectId); },
+
+  /* ---------------------------------------------------------
+     init: called once at boot
+     --------------------------------------------------------- */
+  async init() {
+    // test hook: a mock adapter can be injected before boot
+    if (window.__NAS_FB_MOCK__) {
+      this._mod = window.__NAS_FB_MOCK__;
+      return this._bootWith(this._mod);
+    }
+    if (!this.configured) {
+      this.set('off');
+      return;
+    }
+    this.set('connecting');
+    try {
+      const [appMod, authMod, fsMod, anMod] = await Promise.all([
+        import(`${FB_SDK}/firebase-app.js`),
+        import(`${FB_SDK}/firebase-auth.js`),
+        import(`${FB_SDK}/firebase-firestore.js`),
+        import(`${FB_SDK}/firebase-analytics.js`)
+      ]);
+      const app = appMod.initializeApp(window.FIREBASE_CONFIG);
+      const auth = authMod.getAuth(app);
+      const db = fsMod.getFirestore(app);
+      let analytics = null;
+      try { analytics = anMod.getAnalytics(app); } catch (e) { analytics = null; }
+      this._mod = {
+        kind: 'real', app, auth, db, analytics, authMod, fsMod, anMod
+      };
+      await this._bootWith(this._mod);
+    } catch (e) {
+      console.warn('[FB] init failed', e);
+      this.set('error', String(e && e.message || e));
+    }
+  },
+
+  async _bootWith(mod) {
+    this._mod = mod;
+    try {
+      // --- auth (anonymous) ---
+      let user = null;
+      if (mod.kind === 'real') {
+        const { signInAnonymously, onAuthStateChanged } = mod.authMod;
+        user = await new Promise((resolve) => {
+          const unsub = onAuthStateChanged(mod.auth, (u) => { unsub(); resolve(u); });
+          setTimeout(() => resolve(mod.auth.currentUser), 4000);
+        });
+        if (!user) user = (await signInAnonymously(mod.auth)).user;
+        this.uid = user.uid;
+        this.name = 'SURVIVOR-' + user.uid.slice(0, 4).toUpperCase();
+      } else {
+        const r = await mod.signInAnon();
+        this.uid = r.uid;
+        this.name = r.name || ('SURVIVOR-' + r.uid.slice(0, 4).toUpperCase());
+      }
+      Save.data.profileName = Save.data.profileName || this.name;
+      this.set('online');
+      await this.loadConfig();
+      this.log('session_start', { platform: navigator.userAgent.includes('Android') ? 'android' : 'web' });
+      // push whatever we have locally so a fresh cloud doc gets created
+      this.pushSave(true);
+      return true;
+    } catch (e) {
+      console.warn('[FB] boot failed', e);
+      this.set('error', String(e && e.message || e));
+      return false;
+    }
+  },
+
+  /* ---------------------------------------------------------
+     cloud save
+     --------------------------------------------------------- */
+  _payload() {
+    const d = Save.data;
+    return {
+      displayName: this.name || d.profileName || 'SURVIVOR',
+      coins: d.coins, gems: d.gems,
+      stars: d.stars, bestScore: d.bestScore, unlockedStage: d.unlockedStage || 1,
+      metaUpgrades: d.metaUpgrades, heroLevels: d.heroLevels, heroXp: d.heroXp,
+      ownedHeroes: d.ownedHeroes, ownedSkins: d.ownedSkins, ownedProducts: d.ownedProducts,
+      selectedHero: d.selectedHero, selectedSkin: d.selectedSkin,
+      achievements: d.achievements,
+      totalKills: d.totalKills, totalBosses: d.totalBosses, totalCoins: d.totalCoins,
+      runs: d.runs, bestLevel: d.bestLevel,
+      daily: d.daily,
+      updatedAt: Date.now(),
+      appVersion: GAME_VERSION
+    };
+  },
+
+  /* debounced push — safe to call on every purchase / run end */
+  pushSave(immediate) {
+    if (!this.available) return;
+    clearTimeout(this.saveTimer);
+    const fire = async () => {
+      try {
+        const { doc, setDoc } = this._mod.fsMod || {};
+        const payload = this._payload();
+        if (this._mod.kind === 'real') {
+          await setDoc(doc(this._mod.db, 'players', this.uid), payload, { merge: true });
+        } else {
+          await this._mod.setDoc('players/' + this.uid, payload);
+        }
+        this.lastSync = Date.now();
+        UI.onCloudSync(true);
+      } catch (e) {
+        console.warn('[FB] push failed', e);
+        UI.onCloudSync(false, e);
+      }
+    };
+    if (immediate) return fire();
+    this.saveTimer = setTimeout(fire, 2500);
+  },
+
+  async pullSave() {
+    if (!this.available) return null;
+    try {
+      let data = null;
+      if (this._mod.kind === 'real') {
+        const { doc, getDoc } = this._mod.fsMod;
+        const snap = await getDoc(doc(this._mod.db, 'players', this.uid));
+        data = snap.exists() ? snap.data() : null;
+      } else {
+        data = await this._mod.getDoc('players/' + this.uid);
+      }
+      return data;
+    } catch (e) {
+      console.warn('[FB] pull failed', e);
+      return null;
+    }
+  },
+
+  /* Apply a cloud document onto the local profile (cloud wins). */
+  applyCloudSave(cloud) {
+    if (!cloud) return false;
+    const d = Save.data;
+    ['coins', 'gems', 'stars', 'bestScore', 'metaUpgrades', 'heroLevels', 'heroXp',
+      'ownedHeroes', 'ownedSkins', 'ownedProducts', 'selectedHero', 'selectedSkin',
+      'achievements', 'daily'].forEach(k => {
+        if (cloud[k] !== undefined && cloud[k] !== null) d[k] = cloud[k];
+      });
+    ['unlockedStage', 'totalKills', 'totalBosses', 'totalCoins', 'runs', 'bestLevel'].forEach(k => {
+      if (typeof cloud[k] === 'number') d[k] = cloud[k];
+    });
+    Save.write();
+    return true;
+  },
+
+  /* ---------------------------------------------------------
+     leaderboard
+     --------------------------------------------------------- */
+  async submitScore(stageId, score, meta) {
+    if (!this.available) return false;
+    try {
+      const body = {
+        name: this.name, score, stage: stageId,
+        level: (meta && meta.level) || 1,
+        kills: (meta && meta.kills) || 0,
+        updatedAt: Date.now()
+      };
+      if (this._mod.kind === 'real') {
+        const { doc, setDoc } = this._mod.fsMod;
+        const ref = doc(this._mod.db, 'leaderboard', 'stage' + stageId, 'scores', this.uid);
+        await setDoc(ref, body, { merge: true });
+      } else {
+        await this._mod.setDoc(`leaderboard/stage${stageId}/scores/${this.uid}`, body);
+      }
+      this.log('score_submitted', { stage: stageId, score });
+      return true;
+    } catch (e) {
+      console.warn('[FB] score failed', e);
+      return false;
+    }
+  },
+
+  async topScores(stageId, limit) {
+    if (!this.available) return null;
+    limit = limit || 20;
+    try {
+      let rows = [];
+      if (this._mod.kind === 'real') {
+        const { collection, query, orderBy, limit: lim, getDocs } = this._mod.fsMod;
+        const q = query(
+          collection(this._mod.db, 'leaderboard', 'stage' + stageId, 'scores'),
+          orderBy('score', 'desc'), lim(limit)
+        );
+        const snap = await getDocs(q);
+        snap.forEach(d => rows.push(Object.assign({ id: d.id }, d.data())));
+      } else {
+        rows = await this._mod.query(`leaderboard/stage${stageId}/scores`, 'score', limit);
+      }
+      return rows.map(r => ({ name: r.name || 'SURVIVOR', score: r.score | 0, me: r.id === this.uid }));
+    } catch (e) {
+      console.warn('[FB] top failed', e);
+      return null;
+    }
+  },
+
+  /* ---------------------------------------------------------
+     live balance config  (Firestore: config/balance)
+     Example doc: { spawnMul: 0.9, dmgMul: 0.85, xpMul: 1.1, note: "easier week" }
+     --------------------------------------------------------- */
+  async loadConfig() {
+    if (!this.available) return null;
+    try {
+      let cfg = null;
+      if (this._mod.kind === 'real') {
+        const { doc, getDoc } = this._mod.fsMod;
+        const snap = await getDoc(doc(this._mod.db, 'config', 'balance'));
+        cfg = snap.exists() ? snap.data() : null;
+      } else {
+        cfg = await this._mod.getDoc('config/balance');
+      }
+      if (cfg) {
+        this.cfgDoc = cfg;
+        Balance.apply(cfg);
+      }
+      return cfg;
+    } catch (e) { return null; }
+  },
+
+  /* ---------------------------------------------------------
+     analytics
+     --------------------------------------------------------- */
+  log(event, params) {
+    if (!this.available) return;
+    try {
+      if (this._mod.kind === 'real' && this._mod.analytics && this._mod.anMod) {
+        this._mod.anMod.logEvent(this._mod.analytics, event, params || {});
+      } else if (this._mod.logEvent) {
+        this._mod.logEvent(event, params || {});
+      }
+    } catch (e) { }
+  }
+};
+
+/* Live tuning: multipliers pushed from Firestore config/balance.
+   Everything is clamped so a bad config can never break the game. */
+const Balance = {
+  cfg: { spawnMul: 1, dmgMul: 1, hpMul: 1, xpMul: 1, rewardMul: 1 },
+  apply(c) {
+    const num = (v, def, min, max) => {
+      const n = Number(v);
+      return isFinite(n) ? clamp(n, min, max) : def;
+    };
+    this.cfg = {
+      spawnMul: num(c.spawnMul, 1, 0.5, 2),
+      dmgMul: num(c.dmgMul, 1, 0.4, 2),
+      hpMul: num(c.hpMul, 1, 0.4, 3),
+      xpMul: num(c.xpMul, 1, 0.5, 3),
+      rewardMul: num(c.rewardMul, 1, 0.5, 3)
+    };
+    console.log('[Balance] live config applied', this.cfg);
+  },
+  reset() { this.cfg = { spawnMul: 1, dmgMul: 1, hpMul: 1, xpMul: 1, rewardMul: 1 }; }
+};
+
+
+/* ============================================================
    ENGINE — simulation + rendering. No DOM UI logic here.
    ============================================================ */
 const cv = document.getElementById('game');
@@ -996,6 +1327,8 @@ function startRun(stageIdx, diffKey) {
   G.dmgTakenMul = G.diff.dmg;
   G.state = 'run';
 
+  if (typeof FB !== 'undefined') FB.log('run_start', { stage: G.stage.id, difficulty: G.diffKey, hero: p.heroId });
+
   // opening wave: a few enemies already closing in (empty screens feel dead)
   const openN = 6;
   for (let i = 0; i < openN; i++) {
@@ -1052,6 +1385,14 @@ function endRun(cleared) {
   if (score > (prof.bestScore[G.stage.id] || 0)) prof.bestScore[G.stage.id] = score;
   Leaderboard.submit(score, G.stage.id);
   Save.write();
+  if (typeof FB !== 'undefined') {
+    FB.log(cleared ? 'stage_clear' : 'run_end', {
+      stage: G.stage.id, difficulty: G.diffKey, cleared: cleared ? 1 : 0,
+      stars: stars, kills: G.kills, level: G.p.lvl, seconds: Math.round(dur),
+      score: score, revives: G.revivesUsed
+    });
+    FB.pushSave();
+  }
 
   G.state = 'result';
   const result = {
@@ -1065,6 +1406,7 @@ function endRun(cleared) {
 
 function queueLevelUp() {
   G.p.lvl++;
+  if (typeof FB !== 'undefined') FB.log('level_up', { level: G.p.lvl, stage: G.stage ? G.stage.id : 0 });
   G.p.xpNext = Math.round(6 + G.p.lvl * 4 + Math.pow(G.p.lvl, 1.55));
   G.pendingLevels = Math.min(3, (G.pendingLevels || 0) + 1);
   G.levelUps++;
@@ -1149,7 +1491,7 @@ function spawnEnemy(type, atAngle, atDist) {
   const base = ENEMY_TYPES[type];
   const stage = G.stage;
   const grow = 1 + (G.t / 100) * 0.45 + (G.stage.endless ? G.t / 260 : 0);
-  const hpMul = stage.hp * grow * G.diff.hp;
+  const hpMul = stage.hp * grow * G.diff.hp * (typeof Balance !== 'undefined' ? Balance.cfg.hpMul : 1);
   const ang = atAngle !== undefined ? atAngle : rnd(0, TAU);
   const d = atDist !== undefined ? atDist : spawnDist() + rnd(0, 90);
   const x = clamp(G.p.x + Math.cos(ang) * d, -ARENA, ARENA);
@@ -1157,7 +1499,7 @@ function spawnEnemy(type, atAngle, atDist) {
   G.enemies.push({
     type, x, y, r: base.r, hp: base.hp * hpMul, maxHp: base.hp * hpMul,
     speed: base.speed * rnd(0.9, 1.1) * (1 + G.t / 900),
-    dmg: base.dmg * (0.9 + stage.dmg * 0.1) * G.diff.dmg,
+    dmg: base.dmg * (0.9 + stage.dmg * 0.1) * G.diff.dmg * (typeof Balance !== 'undefined' ? Balance.cfg.dmgMul : 1),
     xp: base.xp, score: base.score, boss: !!base.boss, color: base.color,
     flash: 0, slow: 0, vx: 0, vy: 0, hitCd: 0, atkCd: rnd(2, 3.4), chargeT: 0, ang, born: G.t
   });
@@ -1201,6 +1543,7 @@ function killEnemy(e) {
   if (e.boss) {
     dropGem(e.x, e.y, 0, 'chest');
     G.bosses++;
+    if (typeof FB !== 'undefined') FB.log('boss_kill', { stage: G.stage.id, time: Math.round(G.t) });
     G.bossRef = null;
     UI.bossBar(false);
     toast('WARDEN DOWN — CHEST DROPPED');
@@ -1327,7 +1670,7 @@ function updateRun(dt) {
 
   // ---------- enemies ----------
   G.spawnT -= dt;
-  const rate = Math.max(0.26, stage.spawn - G.t * 0.0035);
+  const rate = Math.max(0.26, (stage.spawn - G.t * 0.0035) / (typeof Balance !== 'undefined' ? Balance.cfg.spawnMul : 1));
   const maxEnemies = 150;
   if (G.spawnT <= 0 && G.enemies.length < maxEnemies) {
     G.spawnT = rate;
@@ -1443,7 +1786,7 @@ function updateRun(dt) {
     if (d < p.r + g.r + 6) {
       g.dead = true;
       if (g.kind === 'xp') {
-        const gain = g.v * p.xpMul;
+        const gain = g.v * p.xpMul * (typeof Balance !== 'undefined' ? Balance.cfg.xpMul : 1);
         p.xp += gain;
         Audio.sfx('gem');
         while (p.xp >= p.xpNext) { p.xp -= p.xpNext; queueLevelUp(); }
@@ -2223,7 +2566,7 @@ const Save = {
       daily: { streak: 0, last: '' },
       achievements: [], ownedProducts: [],
       totalKills: 0, totalBosses: 0, totalCoins: 0, runs: 0, bestLevel: 1,
-      unlockedStage: 1
+      unlockedStage: 1, updatedAt: 0, profileName: ''
     };
   },
   load() {
@@ -2239,7 +2582,10 @@ const Save = {
     } else this.data = d;
     return this.data;
   },
-  write() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { } },
+  write() {
+    this.data.updatedAt = Date.now();
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { }
+  },
   reset() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } this.data = this.defaults(); this.write(); }
 };
 
@@ -2396,9 +2742,14 @@ const Leaderboard = {
     let seen = false;
     const cleaned = trimmed.filter(r => { if (r.me) { if (seen) return false; seen = true; } return true; });
     this.save(stage, cleaned);
+    if (typeof FB !== 'undefined' && FB.available) FB.submitScore(stage, score, {});
     if (Cloud.enabled) Cloud.submit({ name: Save.data.profileName || 'YOU', score, stage });
   },
   async top(stage) {
+    if (typeof FB !== 'undefined' && FB.available) {
+      const rows = await FB.topScores(stage, 20);
+      if (rows && rows.length) return rows;
+    }
     const cloud = await Cloud.top(stage);
     if (cloud && cloud.length) return cloud;
     return this.local(stage);
@@ -2492,9 +2843,78 @@ const UI = {
     $('#stBilling').textContent = IAP.mode.toUpperCase();
     this.show('title');
     requestAnimationFrame(this.tickHud);
+    this.initCloud();
   },
 
   clearScreens() { $$('.screen').forEach(s => s.classList.remove('on')); },
+
+  /* ---------- cloud (Firebase) ---------- */
+  async initCloud() {
+    FB.onStatus(() => { this.renderCloudChip(); });
+    this.renderCloudChip();
+    const ok = await FB.init();
+    this.renderCloudChip();
+    if (!ok) return;
+    const cloud = await FB.pullSave();
+    if (cloud) {
+      const localFresh = (Save.data.runs || 0) === 0 && (Save.data.totalCoins || 0) === 0;
+      const newer = (cloud.updatedAt || 0) > (Save.data.updatedAt || 0);
+      if (localFresh && newer) {
+        FB.applyCloudSave(cloud);
+        this.refreshCurrency(); this.renderTitle();
+        this.toast('CLOUD SAVE RESTORED');
+      } else if (newer) {
+        this._pendingCloud = cloud;
+        this.toast('CLOUD SAVE AVAILABLE — OPTIONS → DOWNLOAD');
+      } else {
+        FB.pushSave(true);
+      }
+    }
+    this.renderSettings();
+  },
+
+  renderCloudChip() {
+    const chip = $('#cloudChip');
+    const title = $('#titleCloud');
+    const map = {
+      off: ['#4a5a7d', 'OFFLINE', 'cloud'],
+      connecting: ['#ffc93c', 'CONNECTING', 'cloud'],
+      online: ['#2ee6a8', 'CLOUD ON', 'cloud'],
+      error: ['#ff4d6d', 'CLOUD ERROR', 'warn']
+    };
+    const [color, label, ic] = map[FB.status] || map.off;
+    if (chip) {
+      chip.style.color = color;
+      chip.innerHTML = icon(ic) + ' ' + label;
+    }
+    if (title) {
+      title.style.color = color;
+      title.innerHTML = icon(ic) + ' ' + label;
+      title.style.display = 'inline-flex';
+    }
+  },
+
+  onCloudSync(ok, err) {
+    this.renderCloudChip();
+    if (!ok && err) console.warn('[FB] sync issue', err);
+    this.renderSettings();
+  },
+
+  async cloudUpload() {
+    if (!FB.available) { this.toast('CLOUD NOT AVAILABLE'); return; }
+    await FB.pushSave(true);
+    this.toast('SAVE UPLOADED');
+    this.renderSettings();
+  },
+  async cloudDownload() {
+    if (!FB.available) { this.toast('CLOUD NOT AVAILABLE'); return; }
+    const cloud = this._pendingCloud || await FB.pullSave();
+    if (!cloud) { this.toast('NO CLOUD SAVE FOUND'); return; }
+    FB.applyCloudSave(cloud);
+    this._pendingCloud = null;
+    this.refreshCurrency(); this.renderTitle(); this.renderSettings();
+    this.toast('CLOUD SAVE DOWNLOADED');
+  },
 
   /* ---------- navigation ---------- */
   show(name, opts) {
@@ -2553,6 +2973,8 @@ const UI = {
     };
     $('#btnRewardAd').onclick = () => this.rewardDouble();
     $('#btnClaimDaily').onclick = () => this.claimDaily();
+    $('#btnCloudUp').onclick = () => this.cloudUpload();
+    $('#btnCloudDown').onclick = () => this.cloudDownload();
     $('#btnReset').onclick = () => {
       if (confirm('Reset all progress? This cannot be undone.')) {
         Save.reset(); Quest.ensure(); this.refreshCurrency(); this.renderTitle(); this.show('title');
@@ -2718,6 +3140,7 @@ const UI = {
       Save.data.ownedHeroes.push(h.id);
       Save.data.selectedHero = h.id;
       Save.write(); Audio.sfx('buy'); this.renderHeroes(); this.refreshCurrency(); this.renderTitle();
+      if (typeof FB !== 'undefined') { FB.log('hero_unlock', { hero: h.id }); FB.pushSave(); }
       this.toast(h.name + ' UNLOCKED');
     });
   },
@@ -2799,6 +3222,7 @@ const UI = {
         Save.data.coins -= cost;
         Save.data.metaUpgrades[m.id] = lv + 1;
         Save.write(); Audio.sfx('buy'); this.renderStore(); this.refreshCurrency();
+        if (typeof FB !== 'undefined') FB.pushSave();
       });
     }
   },
@@ -2816,6 +3240,10 @@ const UI = {
     if (p.oneTime && !Save.data.ownedProducts.includes(sku)) Save.data.ownedProducts.push(sku);
     Save.write();
     Audio.sfx('buy');
+    if (typeof FB !== 'undefined') {
+      FB.log('iap_purchase', { sku: p.sku, value: p.price, currency: 'USD', demo: !!res.demo });
+      FB.pushSave();
+    }
     this.refreshCurrency(); this.renderStore();
     this.toast(res.demo ? 'DEMO PURCHASE — ' + p.name + ' GRANTED' : 'PURCHASED: ' + p.name);
   },
@@ -2856,6 +3284,7 @@ const UI = {
       const defs = bucket === 'daily' ? DAILY_QUESTS : WEEKLY_QUESTS;
       const def = defs.find(d => d.id === b.dataset.claim);
       if (Quest.claim(def, bucket)) {
+        if (typeof FB !== 'undefined') { FB.log('quest_claim', { quest: def.id, gems: def.reward }); FB.pushSave(); }
         this.toast('+' + def.reward + ' GEMS');
         this.renderQuests(); this.refreshCurrency();
       }
@@ -2893,6 +3322,7 @@ const UI = {
     Audio.sfx('win');
     this.toast('+' + reward.coins + ' COINS, +' + reward.gems + ' GEMS');
     this.renderDaily(); this.refreshCurrency(); this.checkDailyAvailable();
+    if (typeof FB !== 'undefined') { FB.log('daily_claim', { day: Save.data.daily.streak }); FB.pushSave(); }
   },
 
   /* ---------- leaderboard ---------- */
@@ -2912,7 +3342,8 @@ const UI = {
     }
     const list = $('#boardList');
     list.innerHTML = '<div class="center tiny dim" style="padding:16px">Loading ranks…</div>';
-    const rows = await Leaderboard.top(this.boardStage) || [];
+    const rows = (await Leaderboard.top(this.boardStage) || []).slice()
+      .sort((a, b) => (b.score | 0) - (a.score | 0));
     list.innerHTML = '';
     rows.slice(0, 20).forEach((r, i) => {
       const el = document.createElement('div');
@@ -2922,14 +3353,25 @@ const UI = {
         '<div class="sc">' + Number(r.score).toLocaleString() + '</div>';
       list.appendChild(el);
     });
-    $('#cloudChip').textContent = Cloud.enabled ? 'GLOBAL' : 'LOCAL';
-    $('#boardNoticeText').textContent = Cloud.enabled
-      ? 'Connected to the global leaderboard.'
-      : 'Offline leaderboard with rival ghosts. Set CLOUD_URL to enable global ranks (see docs/LEADERBOARD.md).';
+    const global = (typeof FB !== 'undefined' && FB.available);
+    $('#boardNoticeText').textContent = global
+      ? 'Global leaderboard — live via Firebase Firestore.'
+      : 'Offline leaderboard with rival ghosts. Add your Firebase config (docs/FIREBASE_SETUP.md) for global ranks.';
   },
 
   /* ---------- settings ---------- */
   renderSettings() {
+    const cs = $('#cloudStatus'), uidEl = $('#cloudUid'), syncEl = $('#cloudLastSync');
+    if (cs) {
+      cs.textContent = FB.status.toUpperCase();
+      cs.style.color = FB.status === 'online' ? '#2ee6a8' : FB.status === 'error' ? '#ff4d6d' : '#8b9cc4';
+    }
+    if (uidEl) uidEl.textContent = FB.uid ? FB.uid.slice(0, 10) + '…' : '—';
+    if (syncEl) syncEl.textContent = FB.lastSync ? new Date(FB.lastSync).toLocaleTimeString() : 'never';
+    const btnUp = $('#btnCloudUp'), btnDown = $('#btnCloudDown');
+    if (btnUp) btnUp.disabled = !FB.available;
+    if (btnDown) btnDown.disabled = !FB.available;
+    if ($('#btnCloudIn')) $('#btnCloudIn').disabled = !FB.available && !this._pendingCloud;
     $('#stRuns').textContent = Save.data.runs || 0;
     $('#stKills').textContent = (Save.data.totalKills || 0).toLocaleString();
     $('#stBosses').textContent = (Save.data.totalBosses || 0).toLocaleString();

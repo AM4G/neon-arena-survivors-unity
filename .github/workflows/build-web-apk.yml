@@ -65,6 +65,14 @@ jobs:
       - name: Sync project
         run: npx cap sync android
 
+      - name: Add google-services.json (optional)
+        if: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
+        run: |
+          # needed only if you later add native @capacitor-firebase/* plugins
+          printf '%s' '${{ secrets.GOOGLE_SERVICES_JSON }}' | base64 -d > android/app/google-services.json
+          echo "google-services.json written"
+          head -c 120 android/app/google-services.json; echo
+
       - name: Apply launcher icons
         run: |
           for d in android-res/mipmap-*; do

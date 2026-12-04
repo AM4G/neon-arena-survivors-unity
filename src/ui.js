@@ -20,7 +20,7 @@ const Save = {
       daily: { streak: 0, last: '' },
       achievements: [], ownedProducts: [],
       totalKills: 0, totalBosses: 0, totalCoins: 0, runs: 0, bestLevel: 1,
-      unlockedStage: 1
+      unlockedStage: 1, updatedAt: 0, profileName: ''
     };
   },
   load() {
@@ -36,7 +36,10 @@ const Save = {
     } else this.data = d;
     return this.data;
   },
-  write() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { } },
+  write() {
+    this.data.updatedAt = Date.now();
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { }
+  },
   reset() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } this.data = this.defaults(); this.write(); }
 };
 
@@ -193,9 +196,14 @@ const Leaderboard = {
     let seen = false;
     const cleaned = trimmed.filter(r => { if (r.me) { if (seen) return false; seen = true; } return true; });
     this.save(stage, cleaned);
+    if (typeof FB !== 'undefined' && FB.available) FB.submitScore(stage, score, {});
     if (Cloud.enabled) Cloud.submit({ name: Save.data.profileName || 'YOU', score, stage });
   },
   async top(stage) {
+    if (typeof FB !== 'undefined' && FB.available) {
+      const rows = await FB.topScores(stage, 20);
+      if (rows && rows.length) return rows;
+    }
     const cloud = await Cloud.top(stage);
     if (cloud && cloud.length) return cloud;
     return this.local(stage);
@@ -289,9 +297,78 @@ const UI = {
     $('#stBilling').textContent = IAP.mode.toUpperCase();
     this.show('title');
     requestAnimationFrame(this.tickHud);
+    this.initCloud();
   },
 
   clearScreens() { $$('.screen').forEach(s => s.classList.remove('on')); },
+
+  /* ---------- cloud (Firebase) ---------- */
+  async initCloud() {
+    FB.onStatus(() => { this.renderCloudChip(); });
+    this.renderCloudChip();
+    const ok = await FB.init();
+    this.renderCloudChip();
+    if (!ok) return;
+    const cloud = await FB.pullSave();
+    if (cloud) {
+      const localFresh = (Save.data.runs || 0) === 0 && (Save.data.totalCoins || 0) === 0;
+      const newer = (cloud.updatedAt || 0) > (Save.data.updatedAt || 0);
+      if (localFresh && newer) {
+        FB.applyCloudSave(cloud);
+        this.refreshCurrency(); this.renderTitle();
+        this.toast('CLOUD SAVE RESTORED');
+      } else if (newer) {
+        this._pendingCloud = cloud;
+        this.toast('CLOUD SAVE AVAILABLE — OPTIONS → DOWNLOAD');
+      } else {
+        FB.pushSave(true);
+      }
+    }
+    this.renderSettings();
+  },
+
+  renderCloudChip() {
+    const chip = $('#cloudChip');
+    const title = $('#titleCloud');
+    const map = {
+      off: ['#4a5a7d', 'OFFLINE', 'cloud'],
+      connecting: ['#ffc93c', 'CONNECTING', 'cloud'],
+      online: ['#2ee6a8', 'CLOUD ON', 'cloud'],
+      error: ['#ff4d6d', 'CLOUD ERROR', 'warn']
+    };
+    const [color, label, ic] = map[FB.status] || map.off;
+    if (chip) {
+      chip.style.color = color;
+      chip.innerHTML = icon(ic) + ' ' + label;
+    }
+    if (title) {
+      title.style.color = color;
+      title.innerHTML = icon(ic) + ' ' + label;
+      title.style.display = 'inline-flex';
+    }
+  },
+
+  onCloudSync(ok, err) {
+    this.renderCloudChip();
+    if (!ok && err) console.warn('[FB] sync issue', err);
+    this.renderSettings();
+  },
+
+  async cloudUpload() {
+    if (!FB.available) { this.toast('CLOUD NOT AVAILABLE'); return; }
+    await FB.pushSave(true);
+    this.toast('SAVE UPLOADED');
+    this.renderSettings();
+  },
+  async cloudDownload() {
+    if (!FB.available) { this.toast('CLOUD NOT AVAILABLE'); return; }
+    const cloud = this._pendingCloud || await FB.pullSave();
+    if (!cloud) { this.toast('NO CLOUD SAVE FOUND'); return; }
+    FB.applyCloudSave(cloud);
+    this._pendingCloud = null;
+    this.refreshCurrency(); this.renderTitle(); this.renderSettings();
+    this.toast('CLOUD SAVE DOWNLOADED');
+  },
 
   /* ---------- navigation ---------- */
   show(name, opts) {
@@ -350,6 +427,8 @@ const UI = {
     };
     $('#btnRewardAd').onclick = () => this.rewardDouble();
     $('#btnClaimDaily').onclick = () => this.claimDaily();
+    $('#btnCloudUp').onclick = () => this.cloudUpload();
+    $('#btnCloudDown').onclick = () => this.cloudDownload();
     $('#btnReset').onclick = () => {
       if (confirm('Reset all progress? This cannot be undone.')) {
         Save.reset(); Quest.ensure(); this.refreshCurrency(); this.renderTitle(); this.show('title');
@@ -515,6 +594,7 @@ const UI = {
       Save.data.ownedHeroes.push(h.id);
       Save.data.selectedHero = h.id;
       Save.write(); Audio.sfx('buy'); this.renderHeroes(); this.refreshCurrency(); this.renderTitle();
+      if (typeof FB !== 'undefined') { FB.log('hero_unlock', { hero: h.id }); FB.pushSave(); }
       this.toast(h.name + ' UNLOCKED');
     });
   },
@@ -596,6 +676,7 @@ const UI = {
         Save.data.coins -= cost;
         Save.data.metaUpgrades[m.id] = lv + 1;
         Save.write(); Audio.sfx('buy'); this.renderStore(); this.refreshCurrency();
+        if (typeof FB !== 'undefined') FB.pushSave();
       });
     }
   },
@@ -613,6 +694,10 @@ const UI = {
     if (p.oneTime && !Save.data.ownedProducts.includes(sku)) Save.data.ownedProducts.push(sku);
     Save.write();
     Audio.sfx('buy');
+    if (typeof FB !== 'undefined') {
+      FB.log('iap_purchase', { sku: p.sku, value: p.price, currency: 'USD', demo: !!res.demo });
+      FB.pushSave();
+    }
     this.refreshCurrency(); this.renderStore();
     this.toast(res.demo ? 'DEMO PURCHASE — ' + p.name + ' GRANTED' : 'PURCHASED: ' + p.name);
   },
@@ -653,6 +738,7 @@ const UI = {
       const defs = bucket === 'daily' ? DAILY_QUESTS : WEEKLY_QUESTS;
       const def = defs.find(d => d.id === b.dataset.claim);
       if (Quest.claim(def, bucket)) {
+        if (typeof FB !== 'undefined') { FB.log('quest_claim', { quest: def.id, gems: def.reward }); FB.pushSave(); }
         this.toast('+' + def.reward + ' GEMS');
         this.renderQuests(); this.refreshCurrency();
       }
@@ -690,6 +776,7 @@ const UI = {
     Audio.sfx('win');
     this.toast('+' + reward.coins + ' COINS, +' + reward.gems + ' GEMS');
     this.renderDaily(); this.refreshCurrency(); this.checkDailyAvailable();
+    if (typeof FB !== 'undefined') { FB.log('daily_claim', { day: Save.data.daily.streak }); FB.pushSave(); }
   },
 
   /* ---------- leaderboard ---------- */
@@ -709,7 +796,8 @@ const UI = {
     }
     const list = $('#boardList');
     list.innerHTML = '<div class="center tiny dim" style="padding:16px">Loading ranks…</div>';
-    const rows = await Leaderboard.top(this.boardStage) || [];
+    const rows = (await Leaderboard.top(this.boardStage) || []).slice()
+      .sort((a, b) => (b.score | 0) - (a.score | 0));
     list.innerHTML = '';
     rows.slice(0, 20).forEach((r, i) => {
       const el = document.createElement('div');
@@ -719,14 +807,25 @@ const UI = {
         '<div class="sc">' + Number(r.score).toLocaleString() + '</div>';
       list.appendChild(el);
     });
-    $('#cloudChip').textContent = Cloud.enabled ? 'GLOBAL' : 'LOCAL';
-    $('#boardNoticeText').textContent = Cloud.enabled
-      ? 'Connected to the global leaderboard.'
-      : 'Offline leaderboard with rival ghosts. Set CLOUD_URL to enable global ranks (see docs/LEADERBOARD.md).';
+    const global = (typeof FB !== 'undefined' && FB.available);
+    $('#boardNoticeText').textContent = global
+      ? 'Global leaderboard — live via Firebase Firestore.'
+      : 'Offline leaderboard with rival ghosts. Add your Firebase config (docs/FIREBASE_SETUP.md) for global ranks.';
   },
 
   /* ---------- settings ---------- */
   renderSettings() {
+    const cs = $('#cloudStatus'), uidEl = $('#cloudUid'), syncEl = $('#cloudLastSync');
+    if (cs) {
+      cs.textContent = FB.status.toUpperCase();
+      cs.style.color = FB.status === 'online' ? '#2ee6a8' : FB.status === 'error' ? '#ff4d6d' : '#8b9cc4';
+    }
+    if (uidEl) uidEl.textContent = FB.uid ? FB.uid.slice(0, 10) + '…' : '—';
+    if (syncEl) syncEl.textContent = FB.lastSync ? new Date(FB.lastSync).toLocaleTimeString() : 'never';
+    const btnUp = $('#btnCloudUp'), btnDown = $('#btnCloudDown');
+    if (btnUp) btnUp.disabled = !FB.available;
+    if (btnDown) btnDown.disabled = !FB.available;
+    if ($('#btnCloudIn')) $('#btnCloudIn').disabled = !FB.available && !this._pendingCloud;
     $('#stRuns').textContent = Save.data.runs || 0;
     $('#stKills').textContent = (Save.data.totalKills || 0).toLocaleString();
     $('#stBosses').textContent = (Save.data.totalBosses || 0).toLocaleString();

@@ -58,7 +58,12 @@
         <button class="cur coin" data-goto="store"><svg class="ic"><use href="#i-coin"/></svg><b id="chipCoins">0</b><span class="plus">+</span></button>
         <button class="cur gem" data-goto="store"><svg class="ic"><use href="#i-gem"/></svg><b id="chipGems">0</b><span class="plus">+</span></button>
       </div>
-      <button class="btn icon-only ghost" data-goto="settings" aria-label="Settings"><svg class="ic"><use href="#i-settings"/></svg></button>
+      <div class="row" style="gap:6px">
+        <button class="cur" id="titleCloud" data-goto="settings" style="font-size:10px;letter-spacing:.08em">
+          <svg class="ic"><use href="#i-cloud"/></svg> OFFLINE
+        </button>
+        <button class="btn icon-only ghost" data-goto="settings" aria-label="Settings"><svg class="ic"><use href="#i-settings"/></svg></button>
+      </div>
     </div>
 
     <div class="hero-art">
@@ -249,6 +254,18 @@
         <div class="row" style="gap:9px"><svg class="ic" style="color:#2ee6a8"><use href="#i-target"/></svg>
           <div><div style="font-weight:700;font-size:14px">Auto-aim assist</div><div class="tiny dim">Weapons pick nearest targets</div></div></div>
         <div class="switch on" id="swAim"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="row between" style="margin-bottom:8px">
+        <div class="eyebrow">FIREBASE CLOUD</div>
+        <span class="tiny" id="cloudStatus" style="font-weight:800">OFF</span>
+      </div>
+      <div class="row between small" style="padding:4px 0"><span class="muted">Account</span><b id="cloudUid">—</b></div>
+      <div class="row between small" style="padding:4px 0"><span class="muted">Last sync</span><b id="cloudLastSync">never</b></div>
+      <div class="row" style="gap:6px;margin-top:10px">
+        <button class="btn sm grow" id="btnCloudUp"><svg class="ic"><use href="#i-arrow-right"/></svg> UPLOAD</button>
+        <button class="btn sm grow" id="btnCloudDown"><svg class="ic"><use href="#i-cloud"/></svg> DOWNLOAD</button>
       </div>
     </div>
     <div class="panel">

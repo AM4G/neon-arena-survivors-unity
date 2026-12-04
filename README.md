@@ -65,14 +65,34 @@
    بازی خودش `window.CdvPurchase` را تشخیص می‌دهد و از حالت DEMO خارج می‌شود (`IAP.init()` در `src/ui.js`).
 4. برای تبلیغات: `@capacitor-community/admob` و جایگزینی هک‌های `btnRevive` / `btnRewardAd` با `showRewardVideoAd()`.
 
-## 🌐 آنلاین کردن لیدربورد
+## 🔥 Firebase (اتصال کامل)
 
-لیدربورد آفلاین همین حالا کار می‌کند (۲۰ رقیب + رکورد تو). برای آنلاین:
-راهنمای کامل + کد Cloudflare Worker و Supabase در [`docs/LEADERBOARD.md`](docs/LEADERBOARD.md). بعد از دیپلوی فقط یک خط را عوض کن:
+بازی به **Firebase** وصل است: ورود ناشناس، ذخیرهٔ ابری، لیدربورد جهانی، آنالیتیکس و بالانس زنده.
+فقط پروژهٔ Firebase خودت را لازم دارد (با حساب گوگل خودت ساخته می‌شود).
 
 ```js
-const CLOUD_URL = 'https://your-endpoint.example.com';   // src/ui.js
+// src/firebase-config.js  →  جای null، آبجکت config خودت را بگذار
+window.FIREBASE_CONFIG = { apiKey: "...", projectId: "neon-arena", /* ... */ };
 ```
+```bash
+python3 build.py   # ریبیلد
+```
+
+راهنمای کامل و گام‌به‌گام: **[docs/FIREBASE_SETUP.md](docs/FIREBASE_SETUP.md)** · قواعد امنیتی: [`docs/firestore.rules`](docs/firestore.rules)
+
+| سرویس | وضعیت | جزئیات |
+|---|---|---|
+| Anonymous Auth | ✅ کد کامل | `FB.init()` |
+| Firestore (ذخیره ابری) | ✅ کد کامل | `players/{uid}` + سینک خودکار و حل تضاد |
+| لیدربورد جهانی | ✅ کد کامل | `leaderboard/stage{id}/scores/{uid}` |
+| Analytics (GA4) | ✅ کد کامل | ۱۰ رخداد کلیدی (قیف، خرید، نگه‌داشت) |
+| بالانس زنده | ✅ کد کامل | `config/balance` بدون آپدیت اپ |
+| Firebase Hosting | ✅ ورک‌فلو آماده | `.github/workflows/firebase-deploy.yml` |
+| Push / Crashlytics نیتیو | 🔶 اختیاری | `@capacitor-firebase/*` + `google-services.json` (مرحله‌های CI آماده‌اند) |
+
+بدون config، بازی کامل آفلاین کار می‌کند (چیپ بالا: **OFFLINE**). با config: **CLOUD ON**.
+
+> لیدربورد گزینهٔ بدون‌سرور (Cloudflare Worker) هم دارد: [`docs/LEADERBOARD.md`](docs/LEADERBOARD.md)
 
 ## 📱 گرفتن APK از GitHub (بدون هیچ تنظیمی)
 
@@ -106,6 +126,8 @@ python3 -m http.server -d docs 8080
 src/
   data.js     ← همهٔ اعداد: هیروها، مراحل، سلاح‌ها، پسیوها، دشمن‌ها، اقتصاد
   engine.js   ← شبیه‌سازی + رندر (بدون DOM)
+  firebase.js ← Auth + Firestore + Analytics + بالانس زنده (با fallback کامل آفلاین)
+  firebase-config.js ← جایی که config خودت را می‌گذاری
   ui.js       ← ذخیره‌سازی، صدا، IAP، Cloud، مأموریت‌ها، تمام صفحه‌ها
   style.css   ← سیستم طراحی (توکن‌ها، پنل، دکمه، HUD)
   sprite.svg  ← ۳۹ آیکون SVG (بدون ایموجی)
