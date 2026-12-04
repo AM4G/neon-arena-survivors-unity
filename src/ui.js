@@ -505,7 +505,6 @@ const UI = {
   /* ---------- stages ---------- */
   buildDifficultySeg() {
     const seg = $('#diffSeg');
-    seg.innerHTML = HEROES ? '' : '';
     const cur = Save.data.settings.difficulty || 'normal';
     Object.keys(DIFFICULTIES).forEach(k => {
       const d = DIFFICULTIES[k];
@@ -538,10 +537,10 @@ const UI = {
         st.goal.type === 'kills' ? 'KILL ' + st.goal.n : 'BEAT ' + st.goal.n + ' WARDEN' + (st.goal.n > 1 ? 'S' : '');
       el.innerHTML =
         '<div class="thumb" style="background:linear-gradient(150deg,' + st.palette[2] + ',' + st.palette[1] + ')">' +
-        (locked ? '<svg class="ic" style="font-size:20px;color:#0b1020"><use href="#i-lock"/></svg>' : '<span style="font-size:20px;color:#06121f">' + st.id + '</span>') +
+        (locked ? '<svg class="ic" style="font-size:20px;color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.55))"><use href="#i-lock"/></svg>' : '<span style="font-size:20px;color:#06121f">' + st.id + '</span>') +
         '<div class="glowring"></div></div>' +
         '<div class="info"><div class="nm">' + st.name + '</div>' +
-        '<div class="meta">' + goalText + ' · ' + (st.endless ? '∞' : st.dur + 's') + (best ? ' · best ' + best.toLocaleString() : '') + '</div>' +
+        '<div class="meta">' + goalText + (st.endless ? ' · ∞' : (st.goal.type === 'survive' && st.goal.n === st.dur ? '' : ' · ' + st.dur + 's')) + (best ? ' · best ' + best.toLocaleString() : '') + '</div>' +
         '<div class="stars">' + [0, 1, 2].map(k => '<svg class="ic ' + (k < stars ? 'on' : '') + '"><use href="#i-star"/></svg>').join('') + '</div></div>' +
         '<svg class="ic" style="font-size:18px;color:#4a5a7d"><use href="#i-arrow-right"/></svg>';
       if (!locked) el.onclick = () => {
@@ -762,7 +761,7 @@ const UI = {
       grid.appendChild(el);
     });
     $('#btnClaimDaily').disabled = !this.dailyAvailable();
-    $('#btnClaimDaily').textContent = this.dailyAvailable() ? 'CLAIM DAY ' + (streak + 1) : 'COME BACK T OMORROW';
+    $('#btnClaimDaily').textContent = this.dailyAvailable() ? 'CLAIM DAY ' + (streak + 1) : 'COME BACK TOMORROW';
   },
   claimDaily() {
     if (!this.dailyAvailable()) return;

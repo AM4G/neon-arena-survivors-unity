@@ -15,7 +15,7 @@ shell = (SRC / 'shell.html').read_text(encoding='utf-8')
 css = (SRC / 'style.css').read_text(encoding='utf-8')
 sprite = (SRC / 'sprite.svg').read_text(encoding='utf-8')
 
-js_parts = ['data.js', 'engine.js', 'ui.js']
+js_parts = ['firebase-config.js', 'data.js', 'firebase.js', 'engine.js', 'ui.js']
 js = "\n\n".join((SRC / p).read_text(encoding='utf-8') for p in js_parts)
 
 # --- sanity fixes on the markup ---

@@ -75,7 +75,8 @@ h3{font-size:15px;font-weight:700}
 .card.selectable{cursor:pointer;transition:transform var(--fast),border-color var(--fast)}
 .card.selectable:active{transform:scale(.985)}
 .card.sel{border-color:rgba(40,224,255,.65);box-shadow:0 0 0 1px rgba(40,224,255,.35),0 12px 34px rgba(40,224,255,.18)}
-.card.locked{opacity:.62}
+.card.locked{opacity:.8}
+.card.locked .lock-ic,.card.locked .card-icon{opacity:.95;filter:none}
 
 /* ---------- buttons ---------- */
 button{font-family:inherit;color:inherit;border:none;background:none;cursor:pointer}
@@ -193,7 +194,7 @@ button{font-family:inherit;color:inherit;border:none;background:none;cursor:poin
 .stage-card .thumb{width:56px;height:56px;border-radius:14px;flex:0 0 auto;display:grid;place-items:center;
   font-size:22px;font-weight:900;color:#031018;position:relative;overflow:hidden}
 .stage-card .thumb .glowring{position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent,rgba(255,255,255,.5),transparent 40%);animation:spin 6s linear infinite}
-.stage-card.locked{opacity:.5;pointer-events:none}
+.stage-card.locked{opacity:.76;pointer-events:none}
 .stage-card .info{flex:1;min-width:0}
 .stage-card .nm{font-weight:800;font-size:15px}
 .stage-card .meta{font-size:11px;color:var(--muted);margin-top:2px}
